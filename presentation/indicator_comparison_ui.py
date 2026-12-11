@@ -157,13 +157,19 @@ def render_compare_view(controller: ComparisonExportController) -> None:
                 .mark_bar(color=ACCENT_HEX, cornerRadiusTopRight=4, cornerRadiusBottomRight=4)
                 .encode(
                     x=alt.X("emissions_tonnes:Q", title="公噸 CO2e"),
-                    y=alt.Y("company_name:N", sort="-x", title=None),
+                    y=alt.Y(
+                        "label:N",
+                        sort="-x",
+                        title=None,
+                        axis=alt.Axis(labelOverlap=False, labelLimit=180),
+                    ),
                     tooltip=[
                         alt.Tooltip("company_name:N", title="企業"),
+                        alt.Tooltip("year:O", title="年度"),
                         alt.Tooltip("scope_1_2_emissions:N", title="原始數據"),
                     ],
                 )
-                .properties(height=340)
+                .properties(height=max(380, len(em) * 28))
             )
             st.altair_chart(_base_chart(c_em), width="stretch")
 
@@ -178,13 +184,19 @@ def render_compare_view(controller: ComparisonExportController) -> None:
                 .mark_bar(color="#525C65", cornerRadiusTopRight=4, cornerRadiusBottomRight=4)
                 .encode(
                     x=alt.X("electricity_mwh:Q", title="MWh"),
-                    y=alt.Y("company_name:N", sort="-x", title=None),
+                    y=alt.Y(
+                        "label:N",
+                        sort="-x",
+                        title=None,
+                        axis=alt.Axis(labelOverlap=False, labelLimit=180),
+                    ),
                     tooltip=[
                         alt.Tooltip("company_name:N", title="企業"),
+                        alt.Tooltip("year:O", title="年度"),
                         alt.Tooltip("electricity_consumption:N", title="原始數據"),
                     ],
                 )
-                .properties(height=340)
+                .properties(height=max(380, len(el) * 28))
             )
             st.altair_chart(_base_chart(c_el), width="stretch")
 

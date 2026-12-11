@@ -149,7 +149,7 @@ def render_supervisor_view(controller: QualityAuditController, operator_code: st
                 .mark_bar(color=ACCENT_HEX, cornerRadiusTopRight=4, cornerRadiusBottomRight=4)
                 .encode(
                     x=alt.X("count:Q", title="企業家數"),
-                    y=alt.Y("sector:N", sort="-x", title=None),
+                    y=alt.Y("sector:N", sort="-x", title=None, axis=alt.Axis(labelOverlap=False, labelLimit=160)),
                     tooltip=[alt.Tooltip("sector:N", title="次產業"), alt.Tooltip("count:Q", title="家數")],
                 )
                 .properties(height=220)
@@ -168,7 +168,7 @@ def render_supervisor_view(controller: QualityAuditController, operator_code: st
                 .mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4)
                 .encode(
                     x=alt.X("count:Q", title="指標筆數"),
-                    y=alt.Y("status_label:N", sort="-x", title=None),
+                    y=alt.Y("status_label:N", sort="-x", title=None, axis=alt.Axis(labelOverlap=False, labelLimit=160)),
                     color=alt.Color(
                         "status_label:N",
                         legend=None,
