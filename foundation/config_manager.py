@@ -32,7 +32,7 @@ class ConfigManager:
     """集中管理系統組態與非功能性門檻參數。"""
 
     def __init__(self) -> None:
-        self.gemini_model: str = os.environ.get("GEMINI_MODEL", "gemini-3.6-flash")
+        self.gemini_model: str = os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen")
         self.upload_dir: str = os.environ.get("ESG_UPLOAD_DIR", "uploads")
         self.max_pages: int = int(os.environ.get("ESG_MAX_PAGES", "25"))
         self.request_interval: float = float(os.environ.get("ESG_REQUEST_INTERVAL", "4"))
@@ -65,6 +65,6 @@ class ConfigManager:
         return re.sub(r"//([^:/]+):[^@]+@", r"//\1:****@", url)
 
 
-DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.6-flash")
+DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen")
 DEFAULT_DB_URL = ConfigManager().db_url
 UPLOAD_DIR = os.environ.get("ESG_UPLOAD_DIR", "uploads")
