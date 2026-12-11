@@ -129,7 +129,7 @@ class DatabaseManager:
                 priority VARCHAR(16) NOT NULL DEFAULT 'NORMAL',
                 status VARCHAR(32) NOT NULL DEFAULT 'OPEN',
                 reason TEXT,
-                resolution_note TEXT DEFAULT '',
+                resolution_note TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 resolved_at TIMESTAMP NULL,
                 FOREIGN KEY (indicator_id) REFERENCES esg_indicators(indicator_id)

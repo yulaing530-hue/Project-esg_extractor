@@ -3,3 +3,4 @@ google-genai>=1.0
 streamlit>=1.46
 pandas>=2.0
 pymysql>=1.1
+cryptography>=42.0

@@ -4,16 +4,21 @@
 
 set -e
 mkdir -p /workspace/logs
-
 cd /workspace
-if [ -f "requirements.txt" ]; then
-  pip install -r requirements.txt
+
+export PATH="$HOME/.local/bin:$PATH"
+PY_BIN="/workspace/.venv/bin/python"
+if [ ! -x "$PY_BIN" ]; then
+  PY_BIN="$(command -v python3)"
 fi
 
-nohup env HOST=0.0.0.0 API_PORT=8000 python3 api_server.py \
+pkill -f "streamlit run" || true
+pkill -f "api_server.py" || true
+
+nohup env HOST=0.0.0.0 API_PORT=8000 "$PY_BIN" /workspace/api_server.py \
   > /workspace/logs/backend.log 2>&1 &
 
-nohup python3 -m streamlit run app.py \
+nohup "$PY_BIN" -m streamlit run /workspace/app.py \
   --server.address=0.0.0.0 \
   --server.port=3000 \
   --server.headless=true \
