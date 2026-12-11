@@ -1,0 +1,14 @@
+.env
+database.env
+wireguard.conf
+id_ed*
+*.pem
+*.key
+*.db
+*.sqlite3
+uploads/
+logs/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
