@@ -5,13 +5,14 @@ Layer 1: HCI Layer - 標註補正、萃取規則與抽驗審查介面 (ReviewAnd
 
 from __future__ import annotations
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
 from domain.quality_audit_controller import QualityAuditController
 from foundation.number_utils import METRIC_TYPES, STATUS_LABELS, STATUS_NEEDS_REVIEW
 from presentation.report_upload_ui import format_metrics_df
-from presentation.theme import render_page_header
+from presentation.theme import ACCENT_HEX, render_page_header, render_section_heading
 
 
 def render_engineer_view(controller: QualityAuditController, operator_code: str) -> None:
@@ -129,6 +130,58 @@ def render_supervisor_view(controller: QualityAuditController, operator_code: st
         delta="達標" if dash["g2_audit_ok"] else "未達標",
         delta_color="normal" if dash["g2_audit_ok"] else "inverse",
     )
+
+    all_ind = controller.list_indicators()
+    if all_ind:
+        ind_df = pd.DataFrame(all_ind)
+        ch1, ch2 = st.columns(2, gap="medium")
+        with ch1:
+            render_section_heading("各半導體次產業收錄家數", "檢視資料庫產業覆蓋分佈。")
+            sec_cnt = (
+                ind_df[["company_name", "sector"]]
+                .drop_duplicates()
+                .groupby("sector", as_index=False)
+                .size()
+                .rename(columns={"size": "count"})
+            )
+            c_sec = (
+                alt.Chart(sec_cnt)
+                .mark_bar(color=ACCENT_HEX, cornerRadiusTopRight=4, cornerRadiusBottomRight=4)
+                .encode(
+                    x=alt.X("count:Q", title="企業家數"),
+                    y=alt.Y("sector:N", sort="-x", title=None),
+                    tooltip=[alt.Tooltip("sector:N", title="次產業"), alt.Tooltip("count:Q", title="家數")],
+                )
+                .properties(height=220)
+            )
+            st.altair_chart(c_sec, width="stretch")
+        with ch2:
+            render_section_heading("指標驗證狀態結構分佈", "自動驗證、人工補正與待確認佔比。")
+            st_cnt = (
+                ind_df.assign(status_label=ind_df["status"].map(STATUS_LABELS))
+                .groupby("status_label", as_index=False)
+                .size()
+                .rename(columns={"size": "count"})
+            )
+            c_st = (
+                alt.Chart(st_cnt)
+                .mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4)
+                .encode(
+                    x=alt.X("count:Q", title="指標筆數"),
+                    y=alt.Y("status_label:N", sort="-x", title=None),
+                    color=alt.Color(
+                        "status_label:N",
+                        legend=None,
+                        scale=alt.Scale(
+                            domain=["已驗證", "人工補正", "精確度待確認"],
+                            range=[ACCENT_HEX, "#525C65", "#B87A28"],
+                        ),
+                    ),
+                    tooltip=[alt.Tooltip("status_label:N", title="狀態"), alt.Tooltip("count:Q", title="筆數")],
+                )
+                .properties(height=220)
+            )
+            st.altair_chart(c_st, width="stretch")
 
     tab_audit, tab_logs = st.tabs(["隨機抽驗與審查紀錄", "去識別化操作稽核日誌"])
 

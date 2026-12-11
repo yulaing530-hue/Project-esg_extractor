@@ -15,6 +15,7 @@ from foundation.number_utils import (
     STATUS_CORRECTED,
     STATUS_VALIDATED,
     pick_best,
+    to_mwh,
     to_percent,
     to_tonnes,
 )
@@ -61,7 +62,7 @@ class IndicatorRepository:
         indicator_id: int | None = None,
     ) -> list[dict]:
         sql = """SELECT i.*, i.indicator_id AS metric_id,
-                        c.name AS company_name, c.stock_code,
+                        c.name AS company_name, c.stock_code, c.sector,
                         r.year, r.language, r.filename, r.file_path, r.page_count, r.source_type, r.source_url
                  FROM esg_indicators i
                  JOIN esg_reports r ON r.report_id = i.report_id
@@ -145,6 +146,7 @@ class IndicatorRepository:
             item = {
                 "report_id": report_id,
                 "company_name": any_row["company_name"],
+                "sector": any_row.get("sector", "半導體產業"),
                 "year": any_row["year"],
                 "language": any_row["language"],
             }
@@ -155,6 +157,9 @@ class IndicatorRepository:
                 item[f"{mt}_status"] = best["status"] if best else None
             item["emissions_tonnes"] = to_tonnes(item["scope_1_2_emissions"])
             item["water_pct"] = to_percent(item["water_recycling_rate"])
+            item["renewable_pct"] = to_percent(item["renewable_energy_ratio"])
+            item["waste_pct"] = to_percent(item["waste_recycling_rate"])
+            item["electricity_mwh"] = to_mwh(item["electricity_consumption"])
             out.append(item)
         return sorted(out, key=lambda x: (x["company_name"], -x["year"]))
 

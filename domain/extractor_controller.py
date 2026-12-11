@@ -25,6 +25,7 @@ from foundation.number_utils import (
     DEFAULT_BLACKLIST,
     METRIC_TYPES,
     NONE_VALUE,
+    PERCENT_METRICS,
     REPORT_COMPLETED,
     REPORT_FAILED,
     REPORT_NEEDS_REVIEW,
@@ -83,13 +84,13 @@ class ESGExtractorController:
         if any(b in combined for b in blacklist):
             return False, "命中黑名單 (範疇三 / 供應鏈 / 碳手印)，非自身營運排放", 0.25
 
-        if metric_type == "scope_1_2_emissions":
+        if metric_type in ("scope_1_2_emissions", "electricity_consumption"):
             if "%" in value or "％" in value:
-                return False, "排放量為百分比，非絕對排放重量", 0.3
-        elif metric_type == "water_recycling_rate":
+                return False, f"{METRIC_TYPES.get(metric_type, metric_type)}不可為百分比，需為絕對量", 0.3
+        elif metric_type in PERCENT_METRICS:
             pct = float(tokens[0].replace(",", ""))
             if not 0 < pct <= 100:
-                return False, f"回收率 {pct} 不在 0~100% 範圍", 0.3
+                return False, f"百分比數值 {pct} 不在 0~100% 範圍", 0.3
 
         raw_nums = set(extract_numbers(raw_text))
         raw_digits = re.sub(r"\D", "", raw_text)

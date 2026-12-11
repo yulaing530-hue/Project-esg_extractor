@@ -65,11 +65,15 @@ def _render_ingest_result(res: dict, controller: ESGExtractorController) -> None
             st.code("\n".join(res["llm_errors"]))
 
     metrics = controller.indicator_repo.list_indicators(report_id=res["report_id"])
-    for col, (mt, label) in zip(st.columns(len(METRIC_TYPES)), METRIC_TYPES.items()):
-        best = pick_best(m for m in metrics if m["metric_type"] == mt)
-        col.metric(label, best["value"] if best else "無")
-        if best:
-            col.caption(f"{STATUS_LABELS[best['status']]}｜來源頁碼：{best['page_num'] or '—'}")
+    metric_items = list(METRIC_TYPES.items())
+    for row_items in (metric_items[:3], metric_items[3:]):
+        if not row_items:
+            continue
+        for col, (mt, label) in zip(st.columns(len(row_items)), row_items):
+            best = pick_best(m for m in metrics if m["metric_type"] == mt)
+            col.metric(label, best["value"] if best else "無")
+            if best:
+                col.caption(f"{STATUS_LABELS[best['status']]}｜來源頁碼：{best['page_num'] or '—'}")
 
     st.dataframe(format_metrics_df(metrics), width="stretch", hide_index=True)
     c1, c2 = st.columns(2)

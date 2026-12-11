@@ -224,12 +224,44 @@ div[data-baseweb="tab-highlight"] {
     font-size: 0.8rem;
     color: var(--esg-accent);
 }
+
+.esg-section-head {
+    margin: 20px 0 10px 0;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--esg-border);
+}
+
+.esg-section-title {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--esg-ink-primary);
+}
+
+.esg-section-cap {
+    margin: 2px 0 0 0;
+    font-size: 0.84rem;
+    color: var(--esg-ink-secondary);
+}
 </style>
 """
 
 
 def apply_theme() -> None:
     st.markdown(THEME_CSS, unsafe_allow_html=True)
+
+
+def render_section_heading(title: str, caption: str = "") -> None:
+    cap_html = f'<p class="esg-section-cap">{html.escape(caption)}</p>' if caption else ""
+    st.markdown(
+        f"""
+        <div class="esg-section-head">
+            <h3 class="esg-section-title">{html.escape(title)}</h3>
+            {cap_html}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def render_page_header(title: str, subtitle: str = "", badge: str | None = None) -> None:

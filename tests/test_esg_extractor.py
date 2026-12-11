@@ -35,6 +35,7 @@ from esg_extractor import (  # noqa: E402
     pick_best,
     rows_to_csv_bytes,
     rows_to_json_bytes,
+    to_mwh,
     to_percent,
     to_tonnes,
 )
@@ -102,6 +103,12 @@ class TestNumberHelpers(unittest.TestCase):
         self.assertEqual(to_percent("86.5%"), 86.5)
         self.assertIsNone(to_percent("120%"))
         self.assertIsNone(to_percent(NONE_VALUE))
+
+    def test_to_mwh_units(self):
+        self.assertEqual(to_mwh("24,680,000 MWh"), 24680000.0)
+        self.assertEqual(to_mwh("245 億度"), 24500000.0)
+        self.assertEqual(to_mwh("1,200 GWh"), 1200000.0)
+        self.assertIsNone(to_mwh(NONE_VALUE))
 
     def test_pick_best_priority(self):
         rows = [
@@ -179,6 +186,12 @@ class TestVerifyMetric(unittest.TestCase):
         ok, _ = self.v("water_recycling_rate", "186.5%", "", "回收率 186.5%")
         self.assertFalse(ok)
 
+    def test_new_metrics_validation(self):
+        self.assertTrue(self.v("renewable_energy_ratio", "14.2%", "", "再生能源 14.2%")[0])
+        self.assertTrue(self.v("waste_recycling_rate", "96.4%", "", "廢棄物再利用率 96.4%")[0])
+        self.assertTrue(self.v("electricity_consumption", "24,680,000 MWh", "", "總用電量 24,680,000 MWh")[0])
+        self.assertFalse(self.v("electricity_consumption", "15%", "", "用電量 15%")[0])
+
     def test_broken_digits_in_table(self):
         raw = "範疇一+二\n8,254,\n000\n公噸"  # 表格換行把數字切斷
         ok, _ = self.v("scope_1_2_emissions", "8,254,000 公噸", "", raw)
@@ -214,7 +227,7 @@ class TestPipeline(TempEnvMixin, unittest.TestCase):
     def test_full_flow_completed(self):
         pdf = make_pdf([INTRO_PAGE, SCOPE_PAGE, WATER_PAGE])
         res = self.pipeline().ingest(pdf, "tsmc.pdf", "台積電", 2024)
-        self.assertEqual(res["status"], REPORT_COMPLETED)
+        self.assertEqual(res["status"], REPORT_NEEDS_REVIEW)
         values = {m["metric_type"]: (m["value"], m["page_num"], m["status"]) for m in res["metrics"]}
         self.assertEqual(values["scope_1_2_emissions"], ("8,254,000 公噸CO2e", 2, STATUS_VALIDATED))
         self.assertEqual(values["water_recycling_rate"], ("86.5%", 3, STATUS_VALIDATED))
@@ -228,15 +241,15 @@ class TestPipeline(TempEnvMixin, unittest.TestCase):
         self.assertEqual(dup["status"], "DUPLICATE")
         self.assertEqual(dup["report_id"], first["report_id"])
         again = p.ingest(pdf, "a.pdf", "台積電", 2024, force=True)
-        self.assertEqual(again["status"], REPORT_COMPLETED)
+        self.assertEqual(again["status"], REPORT_NEEDS_REVIEW)
         self.assertIsNone(self.db.get_report(first["report_id"]))
-        self.assertEqual(len(self.db.list_metrics()), 2)
+        self.assertEqual(len(self.db.list_metrics()), 5)
 
     def test_hallucination_goes_to_review(self):
         res = self.pipeline(hallucinating_llm).ingest(make_pdf([SCOPE_PAGE, WATER_PAGE]), "b.pdf", "聯電", 2024)
         self.assertEqual(res["status"], REPORT_NEEDS_REVIEW)
         self.assertTrue(all(m["status"] == STATUS_NEEDS_REVIEW for m in res["metrics"]))
-        self.assertTrue(all("幻覺" in m["review_reason"] for m in res["metrics"]))
+        self.assertTrue(any("幻覺" in (m["review_reason"] or "") for m in res["metrics"]))
 
     def test_missing_metric_creates_placeholder(self):
         res = self.pipeline().ingest(make_pdf([SCOPE_PAGE]), "c.pdf", "世界先進", 2024)
@@ -287,15 +300,18 @@ class TestDatabaseFeatures(TempEnvMixin, unittest.TestCase):
 
     def test_query_and_companies(self):
         self.assertEqual(self.db.list_companies(), ["台積電", "聯電"])
-        self.assertEqual(len(self.db.list_metrics(company="台積")), 2)
-        self.assertEqual(len(self.db.list_metrics(statuses=[STATUS_NEEDS_REVIEW])), 1)
+        self.assertEqual(len(self.db.list_metrics(company="台積")), 5)
+        self.assertEqual(len(self.db.list_metrics(statuses=[STATUS_NEEDS_REVIEW])), 7)
 
     def test_correct_metric_updates_report_status(self):
-        pending = self.db.list_metrics(statuses=[STATUS_NEEDS_REVIEW])[0]
-        self.assertTrue(self.db.correct_metric(pending["metric_id"], "88.0%", "楊秉育", "人工查表", 5, "回收率 88.0%"))
-        m = self.db.get_metric(pending["metric_id"])
+        r2_pending = self.db.list_metrics(report_id=self.r2["report_id"], statuses=[STATUS_NEEDS_REVIEW])
+        first = r2_pending[0]
+        self.assertTrue(self.db.correct_metric(first["metric_id"], "88.0%", "楊秉育", "人工查表", 5, "回收率 88.0%"))
+        m = self.db.get_metric(first["metric_id"])
         self.assertEqual((m["value"], m["status"], m["updated_by"], m["page_num"]),
                          ("88.0%", STATUS_CORRECTED, "楊秉育", 5))
+        for rest in r2_pending[1:]:
+            self.db.correct_metric(rest["metric_id"], "15.0%", "楊秉育", "補齊", 6, "佐證")
         self.assertEqual(self.db.get_report(self.r2["report_id"])["status"], REPORT_COMPLETED)
         self.assertFalse(self.db.correct_metric(99999, "x", "y"))
 

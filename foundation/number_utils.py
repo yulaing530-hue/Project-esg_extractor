@@ -12,6 +12,15 @@ NONE_VALUE = "無"
 METRIC_TYPES: dict[str, str] = {
     "scope_1_2_emissions": "範疇一+二溫室氣體排放量",
     "water_recycling_rate": "製程用水回收率",
+    "renewable_energy_ratio": "再生能源使用比例",
+    "waste_recycling_rate": "廢棄物回收再利用率",
+    "electricity_consumption": "總用電量",
+}
+
+PERCENT_METRICS: set[str] = {
+    "water_recycling_rate",
+    "renewable_energy_ratio",
+    "waste_recycling_rate",
 }
 
 STATUS_VALIDATED = "VALIDATED"
@@ -35,6 +44,9 @@ DEFAULT_STRONG_KEYWORDS: tuple[str, ...] = (
     "Scope 2",
     "回收率",
     "溫室氣體排放",
+    "再生能源",
+    "廢棄物回收",
+    "總用電量",
 )
 DEFAULT_KEYWORDS: tuple[str, ...] = DEFAULT_STRONG_KEYWORDS + (
     "溫室氣體",
@@ -43,6 +55,15 @@ DEFAULT_KEYWORDS: tuple[str, ...] = DEFAULT_STRONG_KEYWORDS + (
     "水資源回收",
     "GHG",
     "recycl",
+    "綠電",
+    "RE100",
+    "renewable",
+    "再利用率",
+    "waste",
+    "用電量",
+    "MWh",
+    "GWh",
+    "electricity",
 )
 DEFAULT_BLACKLIST: tuple[str, ...] = (
     "範疇三",
@@ -56,7 +77,7 @@ DEFAULT_BLACKLIST: tuple[str, ...] = (
 )
 
 _NUM_RE = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
-_LABEL_RE = re.compile(r"(?i)scope\s*[123]|範疇\s*[一二三123]|t?CO[2₂]e?|\d{4}\s*年")
+_LABEL_RE = re.compile(r"(?i)scope\s*[123]|範疇\s*[一二三123]|t?CO[2₂]e?|RE\s*100|\d{4}\s*年")
 
 
 def extract_numbers(text: str) -> list[float]:
@@ -91,6 +112,29 @@ def to_percent(value: str | None) -> float | None:
         return None
     nums = [float(t.replace(",", "")) for t in value_number_tokens(value)]
     return nums[0] if nums and 0 <= nums[0] <= 100 else None
+
+
+def to_mwh(value: str | None) -> float | None:
+    """將用電量字串換算為 MWh (千度)。"""
+    if not value or value == NONE_VALUE:
+        return None
+    nums = [float(t.replace(",", "")) for t in value_number_tokens(value)]
+    if not nums:
+        return None
+    lower = value.lower()
+    if "億度" in value:
+        mult = 1e5
+    elif "百萬度" in value or "gwh" in lower or "百萬kwh" in lower:
+        mult = 1e3
+    elif "萬度" in value:
+        mult = 10.0
+    elif "千度" in value or "mwh" in lower:
+        mult = 1.0
+    elif "度" in value or "kwh" in lower:
+        mult = 1e-3
+    else:
+        mult = 1.0
+    return sum(nums) * mult
 
 
 def pick_best(rows: Iterable[dict]) -> dict | None:

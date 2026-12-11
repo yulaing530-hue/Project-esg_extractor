@@ -29,13 +29,19 @@ def build_prompt(page_text: str, max_chars: int = 6000, language: str = "zh-TW")
    - 原文若有範疇一+二合計，直接填合計值；若只分別列出，填「範疇一 X；範疇二 Y」。
    - 不得填入：減量目標、百分比、範疇三、含範疇三的總排放量、碳手印、客戶端產品節能效益。
 4. water_recycling_rate：製程用水回收率的百分比 (如 86.4%)。
-5. 數字必須 100% 照抄原文，不得換算、四捨五入或自行發明。
-6. evidence：一字不漏複製包含上述數據的原文句子或表格列。
+5. renewable_energy_ratio：再生能源（綠電）使用比例百分比 (如 14.2%)。
+6. waste_recycling_rate：廢棄物回收再利用率百分比 (如 95.8%)。
+7. electricity_consumption：總用電量實績 (含單位，如 24,500,000 MWh 或 245 億度)。
+8. 數字必須 100% 照抄原文，不得換算、四捨五入或自行發明。
+9. evidence：一字不漏複製包含上述數據的原文句子或表格列。
 
 【輸出格式】
 {{
     "scope_1_2_emissions": "<值或 {NONE_VALUE}>",
     "water_recycling_rate": "<值或 {NONE_VALUE}>",
+    "renewable_energy_ratio": "<值或 {NONE_VALUE}>",
+    "waste_recycling_rate": "<值或 {NONE_VALUE}>",
+    "electricity_consumption": "<值或 {NONE_VALUE}>",
     "evidence": "<原文佐證或 {NONE_VALUE}>"
 }}
 

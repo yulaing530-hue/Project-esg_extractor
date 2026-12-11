@@ -79,10 +79,11 @@ class TestFiveLayerSystem(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def test_seed_idempotency_and_20_companies(self):
+    def test_seed_idempotency_and_30_companies(self):
         seed_if_empty(self.db)
         seed_if_empty(self.db)  # 第二次執行不可重複新增
-        self.assertEqual(self.report_repo.count_companies(), 20)
+        self.assertEqual(self.report_repo.count_companies(), 30)
+        self.assertEqual(len(self.indicator_repo.list_indicators()), 150)
         self.assertEqual(len(self.audit_repo.list_users()), 4)
         self.assertGreaterEqual(len(self.indicator_repo.list_rules()), 10)
         summary = self.audit_repo.audit_summary()
@@ -183,7 +184,7 @@ class TestFiveLayerSystem(unittest.TestCase):
                 self.assertEqual(resp.status, 200)
                 data = json.loads(resp.read().decode("utf-8"))
                 self.assertEqual(data["status"], "ok")
-                self.assertEqual(data["companies"], 20)
+                self.assertEqual(data["companies"], 30)
         finally:
             server.shutdown()
             server.server_close()
