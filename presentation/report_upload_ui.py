@@ -46,9 +46,9 @@ def format_metrics_df(rows: list[dict]) -> pd.DataFrame:
 def _render_ingest_result(res: dict, controller: ESGExtractorController) -> None:
     status = res["status"]
     if status == "ERROR":
-        st.error(f"❌ {res['message']}")
+        st.error(res["message"])
         if res.get("encrypted_or_invalid"):
-            st.info("💡 提示：若報告書 PDF 已加密或為掃描檔，請展開下方「公開網頁純文字備援（章程 A7）」直接貼上公開純文字繼續解析。")
+            st.info("若報告書 PDF 已加密或為掃描檔，請展開下方「公開網頁純文字備援（章程 A7）」貼上純文字繼續解析。")
         return
 
     {
@@ -59,7 +59,7 @@ def _render_ingest_result(res: dict, controller: ESGExtractorController) -> None
     }.get(status, st.info)(res["message"])
 
     if res.get("candidate_pages") is not None:
-        st.caption(f"關鍵字候選頁 {res['candidate_pages']} 頁，實際送 LLM 分析 {res['pages_scanned']} 頁")
+        st.caption(f"關鍵字候選頁 {res['candidate_pages']} 頁，實際送 LLM 分析 {res['pages_scanned']} 頁。")
     if res.get("llm_errors"):
         with st.expander(f"LLM 錯誤／降級紀錄（{len(res['llm_errors'])}）"):
             st.code("\n".join(res["llm_errors"]))
@@ -71,19 +71,21 @@ def _render_ingest_result(res: dict, controller: ESGExtractorController) -> None
         if best:
             col.caption(f"{STATUS_LABELS[best['status']]}｜來源頁碼：{best['page_num'] or '—'}")
 
-    st.dataframe(format_metrics_df(metrics), use_container_width=True, hide_index=True)
+    st.dataframe(format_metrics_df(metrics), width="stretch", hide_index=True)
     c1, c2 = st.columns(2)
     c1.download_button(
-        "⬇️ 下載本報告結果 CSV",
+        "下載本報告結果 CSV",
         rows_to_csv_bytes(metrics),
         f"esg_report_{res['report_id']}.csv",
         "text/csv",
+        width="stretch",
     )
     c2.download_button(
-        "⬇️ 下載本報告結果 JSON",
+        "下載本報告結果 JSON",
         rows_to_json_bytes(metrics),
         f"esg_report_{res['report_id']}.json",
         "application/json",
+        width="stretch",
     )
 
 
@@ -92,17 +94,16 @@ def render_upload_view(
     operator_code: str,
     api_key: str,
 ) -> None:
-    st.subheader("📤 上傳並解析 ESG 報告（ESG-02 / ESG-06）")
+    st.subheader("上傳並解析 ESG 報告（ESG-02 / ESG-06）")
 
-    # 章程 A8：API 額度狀態與降級模擬展示
     q_status = controller.quota_monitor.get_status()
     if q_status["warning_level"] in ("WARNING", "EXCEEDED", "FALLBACK_SIM"):
-        st.warning(f"⚠️ {q_status['message']}")
+        st.warning(q_status["message"])
     else:
-        st.caption(f"🛡️ {q_status['message']}（預算上限：NT$ {q_status['budget_limit_twd']:,.0f}）")
+        st.caption(f"{q_status['message']}（預算上限：NT$ {q_status['budget_limit_twd']:,.0f}）。")
 
     sim_fallback = st.toggle(
-        "🧪 模擬雲端 API 額度超支降級模式（章程 A8 演練：不呼叫雲端 API，改列待人工確認）",
+        "模擬雲端 API 額度超支降級模式（章程 A8 演練：不呼叫雲端 API，改列待人工確認）",
         value=controller.quota_monitor.fallback_simulation_mode,
     )
     controller.quota_monitor.fallback_simulation_mode = sim_fallback
@@ -117,7 +118,7 @@ def render_upload_view(
         year = c2.number_input("報告年度", min_value=2000, max_value=2100, value=datetime.now().year - 1, step=1)
         language = c3.selectbox("報告語系", ["zh-TW", "en"], format_func=lambda x: "繁體中文" if x == "zh-TW" else "English")
         force = st.checkbox("此檔案若已上傳過，仍強制重新解析")
-        submitted = st.form_submit_button("🚀 開始解析 PDF", type="primary")
+        submitted = st.form_submit_button("開始解析 PDF", type="primary")
 
     if submitted:
         if use_sample:
@@ -135,7 +136,7 @@ def render_upload_view(
             return
 
         bar = st.progress(0.0, text="讀取並解析 PDF...")
-        with st.spinner("萃取中，依頁數可能需要 1~3 分鐘..."):
+        with st.spinner("萃取中，依頁數可能需要 1 至 3 分鐘..."):
             st.session_state["last_result"] = controller.ingest_pdf(
                 data,
                 name,
@@ -148,8 +149,7 @@ def render_upload_view(
             )
         bar.empty()
 
-    # 章程 A7：PDF 加密無法解析時改用公開網頁純文字版
-    with st.expander("🌐 PDF 加密／損毀？改用公開網頁純文字備援（章程 A7）"):
+    with st.expander("PDF 加密或損毀？改用公開網頁純文字備援（章程 A7）"):
         with st.form("web_fallback_form"):
             fb_company = st.text_input("企業名稱（備援）", placeholder="例如：聯電 UMC")
             c1, c2 = st.columns(2)
@@ -157,7 +157,7 @@ def render_upload_view(
             fb_lang = c2.selectbox("語系（備援）", ["zh-TW", "en"])
             fb_url = st.text_input("公開網頁來源 URL", placeholder="https://...")
             fb_text = st.text_area("貼上公開永續網頁純文字內容", height=160)
-            fb_submit = st.form_submit_button("⚡ 以純文字備援解析")
+            fb_submit = st.form_submit_button("以純文字備援解析")
         if fb_submit:
             if not api_key and not sim_fallback:
                 st.error("請在左側輸入 Gemini API Key")

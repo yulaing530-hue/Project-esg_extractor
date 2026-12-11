@@ -13,10 +13,11 @@ import streamlit as st
 from domain.comparison_export_controller import ComparisonExportController
 from foundation.number_utils import METRIC_TYPES, STATUS_LABELS
 from presentation.report_upload_ui import format_metrics_df
+from presentation.theme import ACCENT_HEX
 
 
 def render_query_view(controller: ComparisonExportController) -> None:
-    st.subheader("🔍 查詢企業與指標（ESG-01）")
+    st.subheader("查詢企業與指標（ESG-01）")
     companies = controller.list_companies()
     c1, c2, c3, c4 = st.columns([2, 1, 1, 2])
     company = c1.selectbox("企業", ["（全部）", *companies])
@@ -34,12 +35,12 @@ def render_query_view(controller: ComparisonExportController) -> None:
         language=None if language == "（全部）" else language,
         statuses=statuses or None,
     )
-    st.dataframe(format_metrics_df(rows), use_container_width=True, hide_index=True)
-    st.caption(f"共 {len(rows)} 筆（含 20 家台灣半導體企業示範基準資料）")
+    st.dataframe(format_metrics_df(rows), width="stretch", hide_index=True)
+    st.caption(f"共 {len(rows)} 筆（含 20 家台灣半導體企業示範基準資料）。")
 
 
 def render_compare_view(controller: ComparisonExportController) -> None:
-    st.subheader("📊 進行指標數據比較（ESG-03）")
+    st.subheader("跨企業指標數據比較（ESG-03）")
     companies = controller.list_companies()
     if not companies:
         st.info("尚無資料，請先上傳報告")
@@ -47,7 +48,7 @@ def render_compare_view(controller: ComparisonExportController) -> None:
     picked = st.multiselect("選擇要比較的企業", companies, default=companies[:8])
     rows = controller.get_comparison(picked or None)
     if not rows:
-        st.info("所選企業尚無已驗證 / 人工補正的數據")
+        st.info("所選企業尚無已驗證或人工補正的數據")
         return
 
     df = pd.DataFrame(rows)
@@ -73,9 +74,9 @@ def render_compare_view(controller: ComparisonExportController) -> None:
             "water_recycling_rate_page": "回收率來源頁",
         }
     )
-    st.dataframe(show, use_container_width=True, hide_index=True)
+    st.dataframe(show, width="stretch", hide_index=True)
 
-    c1, c2 = st.columns(2)
+    c1, c2 = st.columns([1.25, 1])
     em = df.dropna(subset=["emissions_tonnes"])
     wa = df.dropna(subset=["water_pct"])
     with c1:
@@ -83,28 +84,29 @@ def render_compare_view(controller: ComparisonExportController) -> None:
         if em.empty:
             st.caption("無可換算的數值")
         else:
-            st.bar_chart(em.set_index("label")["emissions_tonnes"])
+            st.bar_chart(em.set_index("label")["emissions_tonnes"], color=ACCENT_HEX)
     with c2:
         st.markdown("**製程用水回收率（%）**")
         if wa.empty:
             st.caption("無可換算的數值")
         else:
-            st.bar_chart(wa.set_index("label")["water_pct"])
+            st.bar_chart(wa.set_index("label")["water_pct"], color="#525C65")
 
 
 def render_download_view(controller: ComparisonExportController, operator_code: str, role: str) -> None:
-    st.subheader("⬇️ 下載數據與報告（ESG-04）")
+    st.subheader("下載數據與報告（ESG-04）")
     dataset = st.radio("資料範圍", ["比較清單（每份報告最佳值）", "全部指標明細"], horizontal=True)
     rows = controller.get_comparison() if dataset.startswith("比較") else controller.query_indicators()
-    st.caption(f"共 {len(rows)} 筆")
+    st.caption(f"目前選取範圍共 {len(rows)} 筆。")
     stamp = datetime.now().strftime("%Y%m%d_%H%M")
     c1, c2 = st.columns(2)
     c1.download_button(
-        "下載 CSV",
+        "下載 CSV（Excel 相容）",
         controller.export_data(rows, "csv", operator_code, role) if rows else b"",
         f"esg_{stamp}.csv",
         "text/csv",
         disabled=not rows,
+        width="stretch",
     )
     c2.download_button(
         "下載 JSON",
@@ -112,4 +114,5 @@ def render_download_view(controller: ComparisonExportController, operator_code: 
         f"esg_{stamp}.json",
         "application/json",
         disabled=not rows,
+        width="stretch",
     )

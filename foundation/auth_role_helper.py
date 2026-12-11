@@ -15,10 +15,10 @@ ROLE_ENGINEER = "engineer"
 ROLE_SUPERVISOR = "supervisor"
 
 ROLE_LABELS: dict[str, str] = {
-    ROLE_STUDENT: "🎓 學生",
-    ROLE_RESEARCHER: "🔬 研究人員",
-    ROLE_ENGINEER: "🛠️ 演算法工程師",
-    ROLE_SUPERVISOR: "🔎 指導教授／管理者",
+    ROLE_STUDENT: "學生",
+    ROLE_RESEARCHER: "研究人員",
+    ROLE_ENGINEER: "演算法工程師",
+    ROLE_SUPERVISOR: "指導教授／管理者",
 }
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {

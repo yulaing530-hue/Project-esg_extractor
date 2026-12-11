@@ -400,8 +400,15 @@ class TestStreamlitApp(unittest.TestCase):
         self.assertEqual(db.list_metrics(statuses=[STATUS_CORRECTED])[0]["value"], "91.2%")
 
     def test_supervisor_view(self):
-        at = self._app().run()
-        next(b for b in at.button if "SUP-01" in b.label).click().run()
+        at = self._app()
+        at.session_state["current_user"] = {
+            "user_id": 4,
+            "username": "supervisor",
+            "role": "supervisor",
+            "operator_code": "SUP-01",
+            "display_label": "指導教授／管理者",
+        }
+        at.run()
         self.assertFalse(at.exception, at.exception)
         next(b for b in at.button if "隨機抽樣" in b.label).click().run()
         self.assertFalse(at.exception, at.exception)

@@ -20,16 +20,20 @@ from domain import AuthController, ComparisonExportController, ESGExtractorContr
 from external import APIQuotaMonitor, ExternalLLMGateway, PDFParserService, WebFallbackClient
 from foundation import AuthRoleHelper, ConfigManager, ROLE_ENGINEER, ROLE_LABELS, ROLE_SUPERVISOR
 from presentation import (
+    apply_theme,
     render_compare_view,
     render_download_view,
     render_engineer_view,
     render_login_ui,
+    render_operator_card,
+    render_page_header,
     render_query_view,
     render_supervisor_view,
     render_upload_view,
 )
 
-st.set_page_config(page_title="半導體 ESG 指標萃取系統", page_icon="🌱", layout="wide")
+st.set_page_config(page_title="半導體 ESG 指標萃取系統", layout="wide")
+apply_theme()
 
 
 @st.cache_resource
@@ -86,10 +90,9 @@ role = current_user["role"]
 operator_code = current_user["operator_code"]
 
 with st.sidebar:
-    st.title("🌱 ESG 指標萃取系統")
-    st.markdown(f"**角色**：{ROLE_LABELS.get(role, role)}")
-    st.markdown(f"**操作代碼**：`{operator_code}`")
-    if st.button("🚪 登出", use_container_width=True):
+    st.markdown("### ESG 指標萃取系統")
+    render_operator_card(operator_code, ROLE_LABELS.get(role, role))
+    if st.button("登出系統", width="stretch"):
         auth_ctrl.log_logout(operator_code, role)
         st.session_state.pop("current_user", None)
         st.rerun()
@@ -99,7 +102,7 @@ with st.sidebar:
     env_key = resolve_api_key()
     if env_key:
         api_key = env_key
-        st.caption("✅ 已從環境變數載入 GEMINI_API_KEY")
+        st.caption("已從環境變數載入 GEMINI_API_KEY。")
     else:
         api_key = st.text_input(
             "Gemini API Key",
@@ -128,8 +131,12 @@ if role == ROLE_ENGINEER and AuthRoleHelper.has_permission(role, "ESG-05"):
 elif role == ROLE_SUPERVISOR and AuthRoleHelper.has_permission(role, "ESG-07"):
     render_supervisor_view(quality_ctrl, operator_code)
 else:
-    st.header("半導體產業 ESG 指標萃取系統")
-    tabs = st.tabs(["📤 上傳並解析", "🔍 查詢", "📊 指標比較", "⬇️ 下載"])
+    render_page_header(
+        "半導體產業 ESG 指標萃取系統",
+        "上傳台灣半導體永續報告書 PDF，進行自動化指標萃取、跨企業比較與稽核匯出",
+        badge=f"OPERATOR · {operator_code}",
+    )
+    tabs = st.tabs(["上傳與解析", "指標查詢", "企業比較", "匯出下載"])
     with tabs[0]:
         render_upload_view(extractor_ctrl, operator_code, api_key)
     with tabs[1]:
