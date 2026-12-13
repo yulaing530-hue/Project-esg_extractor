@@ -101,6 +101,36 @@ class AuditAnnotationRepository:
     def get_user_by_username(self, username: str) -> dict | None:
         return self.db.run("SELECT * FROM users WHERE username = ? AND is_active = 1", (username.strip(),), fetch="one")
 
+    def get_user_by_username_any_status(self, username: str) -> dict | None:
+        return self.db.run("SELECT * FROM users WHERE username = ?", (username.strip(),), fetch="one")
+
+    def get_user_by_id(self, user_id: int) -> dict | None:
+        return self.db.run(
+            "SELECT user_id, username, role, operator_code, display_label, is_active, created_at FROM users WHERE user_id = ?",
+            (int(user_id),),
+            fetch="one",
+        )
+
+    def update_user_role_status(
+        self,
+        user_id: int,
+        role: str | None = None,
+        is_active: bool | None = None,
+    ) -> bool:
+        sets: list[str] = []
+        params: list = []
+        if role is not None:
+            sets.append("role = ?")
+            params.append(role)
+        if is_active is not None:
+            sets.append("is_active = ?")
+            params.append(1 if is_active else 0)
+        if not sets:
+            return False
+        params.append(int(user_id))
+        res = self.db.run(f"UPDATE users SET {', '.join(sets)} WHERE user_id = ?", params)
+        return res.get("rowcount", 0) > 0
+
     def create_user(
         self,
         username: str,

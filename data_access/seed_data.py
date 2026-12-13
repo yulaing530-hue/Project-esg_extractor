@@ -12,9 +12,11 @@ from __future__ import annotations
 import hashlib
 
 from data_access.audit_annotation_repository import AuditAnnotationRepository
+from data_access.bill_repository import BillRepository
 from data_access.database import DatabaseManager
 from data_access.indicator_repository import IndicatorRepository
 from data_access.report_repository import ReportRepository
+from foundation.carbon_rules import calc_bill_carbon_kg
 from foundation.auth_role_helper import (
     ROLE_ENGINEER,
     ROLE_RESEARCHER,
@@ -264,3 +266,146 @@ def seed_if_empty(db: DatabaseManager) -> None:
             "SEED_INIT",
             f"已同步 {len(DEMO_COMPANIES)} 家台灣半導體企業 × 5 項 ESG 指標示範資料",
         )
+
+    seed_bills_if_empty(db)
+
+
+DEMO_BILLS: list[dict] = [
+    {"org": "淡江資管智慧製造實驗室", "type": "electricity", "vendor": "台灣電力公司", "inv": "AB-84920131", "acc": "05-12-3456-78-9", "period": "2026-07", "usage": 1820.0, "twd": 6840.0},
+    {"org": "淡江資管智慧製造實驗室", "type": "electricity", "vendor": "台灣電力公司", "inv": "AB-84920132", "acc": "05-12-3456-78-9", "period": "2026-08", "usage": 2150.0, "twd": 8120.0},
+    {"org": "淡江資管智慧製造實驗室", "type": "electricity", "vendor": "台灣電力公司", "inv": "AB-84920133", "acc": "05-12-3456-78-9", "period": "2026-09", "usage": 1940.0, "twd": 7250.0},
+    {"org": "淡江資管智慧製造實驗室", "type": "electricity", "vendor": "台灣電力公司", "inv": "AB-84920134", "acc": "05-12-3456-78-9", "period": "2026-10", "usage": 2080.0, "twd": 7800.0},
+    # 故意重複發票號碼 AB-84920134 展示報銷重複稽核
+    {"org": "淡江資管智慧製造實驗室", "type": "electricity", "vendor": "台灣電力公司", "inv": "AB-84920134", "acc": "05-12-3456-78-9", "period": "2026-10", "usage": 2080.0, "twd": 7800.0, "flags": "DUPLICATE_INVOICE: 與 #4 重複發票號碼 AB-84920134", "status": "FLAGGED"},
+    {"org": "晶圓封裝協力廠 A 棟", "type": "electricity", "vendor": "台灣電力公司", "inv": "CD-33104811", "acc": "07-88-1122-33-0", "period": "2026-08", "usage": 48200.0, "twd": 182400.0},
+    {"org": "晶圓封裝協力廠 A 棟", "type": "electricity", "vendor": "台灣電力公司", "inv": "CD-33104812", "acc": "07-88-1122-33-0", "period": "2026-09", "usage": 49500.0, "twd": 187500.0},
+    # 異常度數暴衝
+    {"org": "晶圓封裝協力廠 A 棟", "type": "electricity", "vendor": "台灣電力公司", "inv": "CD-33104813", "acc": "07-88-1122-33-0", "period": "2026-10", "usage": 146000.0, "twd": 554800.0, "flags": "USAGE_SPIKE: 用量高於同單位歷史均值 2.9x", "status": "WARNING"},
+    {"org": "晶圓封裝協力廠 A 棟", "type": "water", "vendor": "台灣自來水公司", "inv": "WT-55201901", "acc": "11-049281-2", "period": "2026-09", "usage": 1240.0, "twd": 15200.0},
+    {"org": "無塵室工程研發中心", "type": "fuel", "vendor": "台灣中油", "inv": "OL-77410293", "acc": "ABC-8899", "period": "2026-09", "usage": 185.0, "twd": 5550.0},
+    {"org": "無塵室工程研發中心", "type": "travel_hsr", "vendor": "台灣高鐵", "inv": "HR-99012341", "acc": "南港-左營", "period": "2026-10", "usage": 345.0, "twd": 1530.0},
+    {"org": "無塵室工程研發中心", "type": "travel_hsr", "vendor": "台灣高鐵", "inv": "HR-99012342", "acc": "板橋-新竹", "period": "2026-10", "usage": 62.0, "twd": 290.0},
+]
+
+
+def seed_bills_if_empty(db: DatabaseManager) -> None:
+    bill_repo = BillRepository(db)
+    if bill_repo.count_bills() > 0:
+        return
+    for b in DEMO_BILLS:
+        calc = calc_bill_carbon_kg(b["type"], b["usage"], factor_year="2024")
+        bill_repo.insert_bill(
+            org_unit=b["org"],
+            bill_type=b["type"],
+            vendor=b["vendor"],
+            invoice_no=b["inv"],
+            account_no=b["acc"],
+            billing_period=b["period"],
+            usage_amount=b["usage"],
+            usage_unit=calc["usage_unit"],
+            amount_twd=b["twd"],
+            emission_factor=calc["emission_factor"],
+            co2e_kg=calc["co2e_kg"],
+            scope_label=calc["scope_label"],
+            audit_flags=b.get("flags", ""),
+            audit_status=b.get("status", "OK"),
+            source_filename="seed_demo_bill.png",
+            raw_evidence=f"Demo 預載單據 {b['inv']} ({b['usage']} {calc['usage_unit']})",
+            uploaded_by="SEED_DEMO",
+            review_status="PENDING" if b.get("status") in ("FLAGGED", "WARNING") else "NONE",
+        )
+
+
+def seed_multiyear_tsmc_2025(db: DatabaseManager) -> None:
+    """增量補齊台積電 2025 (民國 114 年) 實測報告書與實體 PDF 節錄頁碼溯源。"""
+    has_seed_demo = bool(db.run("SELECT 1 FROM esg_reports WHERE uploaded_by = 'SEED_DEMO' LIMIT 1", fetch="one"))
+    if not has_seed_demo:
+        return
+
+    report_repo = ReportRepository(db)
+    indicator_repo = IndicatorRepository(db)
+    audit_repo = AuditAnnotationRepository(db)
+
+    tsmc_2025_hash = hashlib.sha256(b"SEED_REAL_TSMC_2025").hexdigest()
+    if report_repo.find_report_by_hash(tsmc_2025_hash):
+        return
+
+    rid = report_repo.insert_report(
+        company_name="台積電 TSMC",
+        year=2025,
+        filename="2025_TSMC_ESGReport.pdf",
+        file_hash=tsmc_2025_hash,
+        file_path="data_access/assets/tsmc_2025_excerpt.pdf",
+        page_count=238,
+        uploaded_by="SEED_REAL_PDF",
+        language="zh-TW",
+        source_type="PDF",
+        stock_code="2330",
+        sector="晶圓代工",
+    )
+    real_metrics = [
+        {
+            "metric_type": "scope_1_2_emissions",
+            "value": "13,327,061 公噸CO2e",
+            "unit": "公噸CO2e",
+            "page_num": 102,
+            "evidence": "製造端溫室氣體排放：範疇一 2,196,493（16%）；範疇二 11,130,568（84%），合計 13,327,061 公噸CO2e",
+            "confidence_score": 0.99,
+            "status": STATUS_VALIDATED,
+            "review_reason": None,
+            "updated_by": "SEED_REAL_PDF",
+        },
+        {
+            "metric_type": "water_recycling_rate",
+            "value": "88.1%",
+            "unit": "%",
+            "page_num": 111,
+            "evidence": "民國114年平均製程用水回收率達 88.1%，總回收水量 318.94 百萬立方公尺",
+            "confidence_score": 0.99,
+            "status": STATUS_VALIDATED,
+            "review_reason": None,
+            "updated_by": "SEED_REAL_PDF",
+        },
+        {
+            "metric_type": "renewable_energy_ratio",
+            "value": "20.1%",
+            "unit": "%",
+            "page_num": 91,
+            "evidence": "民國114年成果：海外子公司使用再生能源比例100%；再生能源使用比例占全公司用電量20.1%",
+            "confidence_score": 0.99,
+            "status": STATUS_VALIDATED,
+            "review_reason": None,
+            "updated_by": "SEED_REAL_PDF",
+        },
+        {
+            "metric_type": "waste_recycling_rate",
+            "value": "98.0%",
+            "unit": "%",
+            "page_num": 116,
+            "evidence": "民國114年，全球廢棄物回收率達 98%，台灣廠區掩埋率連續 16 年低於1%，維持UL2799鉑金級驗證",
+            "confidence_score": 0.99,
+            "status": STATUS_VALIDATED,
+            "review_reason": None,
+            "updated_by": "SEED_REAL_PDF",
+        },
+        {
+            "metric_type": "electricity_consumption",
+            "value": "28,770,000 MWh",
+            "unit": "MWh",
+            "page_num": 102,
+            "evidence": "民國114年能源總消耗量：非再生能源電力 229.9 億度、再生能源電力 57.8 億度（合計 287.7 億度 / 28,770,000 MWh）",
+            "confidence_score": 0.99,
+            "status": STATUS_VALIDATED,
+            "review_reason": None,
+            "updated_by": "SEED_REAL_PDF",
+        },
+    ]
+    for spec in real_metrics:
+        indicator_repo.add_indicator(report_id=rid, **spec)
+    report_repo.update_report_status(rid, REPORT_COMPLETED)
+    audit_repo.log_operation(
+        "SYSTEM",
+        "system",
+        "SEED_TSMC_2025",
+        "已匯入 2025_TSMC_ESGReport.pdf 實體五項 ESG 指標與 PDF 頁碼溯源",
+    )

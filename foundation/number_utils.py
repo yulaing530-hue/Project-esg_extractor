@@ -78,10 +78,18 @@ DEFAULT_BLACKLIST: tuple[str, ...] = (
 
 _NUM_RE = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 _LABEL_RE = re.compile(r"(?i)scope\s*[123]|範疇\s*[一二三123]|t?CO[2₂]e?|RE\s*100|\d{4}\s*年")
+_WRAP_COMMA_RE = re.compile(r"(?<=\d),\s*\n\s*(?=\d{3})")
+_WRAP_DOT_RE = re.compile(r"(?<=\d)\.\s*\n\s*(?=\d)")
+
+
+def normalize_pdf_text(text: str) -> str:
+    """修復 PyMuPDF 抽取表格時常見的跨行千分位逗號與小數點斷行。"""
+    cleaned = _WRAP_COMMA_RE.sub(",", text or "")
+    return _WRAP_DOT_RE.sub(".", cleaned)
 
 
 def extract_numbers(text: str) -> list[float]:
-    return [float(m.replace(",", "")) for m in _NUM_RE.findall(text or "")]
+    return [float(m.replace(",", "")) for m in _NUM_RE.findall(normalize_pdf_text(text))]
 
 
 def value_number_tokens(value: str) -> list[str]:

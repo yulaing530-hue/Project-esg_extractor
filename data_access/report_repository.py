@@ -102,13 +102,14 @@ class ReportRepository:
         self.db.run("UPDATE esg_reports SET status = ? WHERE report_id = ?", (status, report_id))
 
     def delete_report(self, report_id: int) -> None:
-        self.db.run(
-            "DELETE FROM audit_records WHERE indicator_id IN (SELECT indicator_id FROM esg_indicators WHERE report_id = ?)",
-            (report_id,),
-        )
-        self.db.run(
-            "DELETE FROM annotation_tasks WHERE indicator_id IN (SELECT indicator_id FROM esg_indicators WHERE report_id = ?)",
-            (report_id,),
-        )
-        self.db.run("DELETE FROM esg_indicators WHERE report_id = ?", (report_id,))
-        self.db.run("DELETE FROM esg_reports WHERE report_id = ?", (report_id,))
+        with self.db.transaction():
+            self.db.run(
+                "DELETE FROM audit_records WHERE indicator_id IN (SELECT indicator_id FROM esg_indicators WHERE report_id = ?)",
+                (report_id,),
+            )
+            self.db.run(
+                "DELETE FROM annotation_tasks WHERE indicator_id IN (SELECT indicator_id FROM esg_indicators WHERE report_id = ?)",
+                (report_id,),
+            )
+            self.db.run("DELETE FROM esg_indicators WHERE report_id = ?", (report_id,))
+            self.db.run("DELETE FROM esg_reports WHERE report_id = ?", (report_id,))

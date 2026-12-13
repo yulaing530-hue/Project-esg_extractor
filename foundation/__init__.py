@@ -2,12 +2,28 @@
 
 from foundation.auth_role_helper import (
     ROLE_ENGINEER,
+    ROLE_GUEST,
     ROLE_LABELS,
     ROLE_PERMISSIONS,
     ROLE_RESEARCHER,
     ROLE_STUDENT,
     ROLE_SUPERVISOR,
+    VALID_ASSIGNABLE_ROLES,
     AuthRoleHelper,
+)
+from foundation.carbon_rules import (
+    BILL_TYPES,
+    CARBON_FEE_PLAN_LABELS,
+    CARBON_FEE_RATES,
+    CARBON_FEE_THRESHOLD_TONNES,
+    ELECTRICITY_FACTORS,
+    FUEL_GASOLINE_KG_PER_L,
+    HSR_KG_PER_KM,
+    WATER_FACTOR_KG_PER_M3,
+    calc_bill_carbon_kg,
+    calc_taiwan_carbon_fee,
+    evaluate_greenwashing_flags,
+    suggest_rule_from_correction,
 )
 from foundation.config_manager import DEFAULT_DB_URL, DEFAULT_MODEL, UPLOAD_DIR, ConfigManager, load_dotenv
 from foundation.export_formatter import ExportFormatter, rows_to_csv_bytes, rows_to_json_bytes
@@ -47,6 +63,8 @@ __all__ = [
     "ROLE_RESEARCHER",
     "ROLE_ENGINEER",
     "ROLE_SUPERVISOR",
+    "ROLE_GUEST",
+    "VALID_ASSIGNABLE_ROLES",
     "ROLE_LABELS",
     "ROLE_PERMISSIONS",
     "ExportFormatter",
@@ -72,4 +90,16 @@ __all__ = [
     "to_percent",
     "to_mwh",
     "pick_best",
+    "BILL_TYPES",
+    "CARBON_FEE_PLAN_LABELS",
+    "CARBON_FEE_RATES",
+    "CARBON_FEE_THRESHOLD_TONNES",
+    "ELECTRICITY_FACTORS",
+    "FUEL_GASOLINE_KG_PER_L",
+    "HSR_KG_PER_KM",
+    "WATER_FACTOR_KG_PER_M3",
+    "calc_bill_carbon_kg",
+    "calc_taiwan_carbon_fee",
+    "evaluate_greenwashing_flags",
+    "suggest_rule_from_correction",
 ]

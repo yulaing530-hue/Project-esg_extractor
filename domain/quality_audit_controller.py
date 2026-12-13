@@ -8,7 +8,9 @@ from __future__ import annotations
 from data_access.audit_annotation_repository import AuditAnnotationRepository
 from data_access.indicator_repository import IndicatorRepository
 from data_access.report_repository import ReportRepository
-from external.pdf_parser_service import read_page_text
+from external.pdf_parser_service import read_page_text, render_page_png
+from foundation.carbon_rules import suggest_rule_from_correction
+from foundation.number_utils import NONE_VALUE, value_number_tokens
 
 
 class QualityAuditController:
@@ -35,6 +37,36 @@ class QualityAuditController:
     def read_pdf_page_text(file_path: str | None, page_num: int | None) -> str:
         return read_page_text(file_path, page_num)
 
+    def render_indicator_page_png(self, indicator_id: int, page_num: int | None = None) -> bytes | None:
+        ind = self.indicator_repo.get_indicator(indicator_id)
+        if not ind:
+            return None
+        target_page = page_num or ind.get("page_num")
+        terms: list[str] = []
+        val = (ind.get("value") or "").strip()
+        if val and val != NONE_VALUE:
+            terms.append(val)
+            terms.extend(value_number_tokens(val))
+        ev = (ind.get("evidence") or "").strip()
+        if ev and ev != NONE_VALUE:
+            terms.append(ev[:40])
+        return render_page_png(ind.get("file_path"), target_page, highlight_terms=terms)
+
+    def render_report_page_png(
+        self,
+        report_id: int,
+        page_num: int,
+        highlight_terms: list[str] | None = None,
+    ) -> bytes | None:
+        rep = self.report_repo.get_report(report_id)
+        if not rep:
+            return None
+        return render_page_png(rep.get("file_path"), page_num, highlight_terms=highlight_terms or ())
+
+    @staticmethod
+    def suggest_rule(metric_type: str, old_value: str, new_value: str, evidence: str, note: str) -> dict | None:
+        return suggest_rule_from_correction(metric_type, old_value, new_value, evidence, note)
+
     def correct_indicator(
         self,
         indicator_id: int,
@@ -44,22 +76,23 @@ class QualityAuditController:
         page_num: int | None = None,
         evidence: str | None = None,
     ) -> bool:
-        ok = self.indicator_repo.correct_indicator(
-            indicator_id=indicator_id,
-            value=value,
-            engineer=engineer_code,
-            note=note,
-            page_num=page_num,
-            evidence=evidence,
-        )
-        if ok:
-            self.audit_repo.resolve_task_by_indicator(indicator_id, resolution_note=note or "人工補正完成")
-            self.audit_repo.log_operation(
-                operator_code=engineer_code,
-                role="engineer",
-                action="ESG-05_CORRECT",
-                detail=f"indicator_id={indicator_id}, value={value}",
+        with self.indicator_repo.db.transaction():
+            ok = self.indicator_repo.correct_indicator(
+                indicator_id=indicator_id,
+                value=value,
+                engineer=engineer_code,
+                note=note,
+                page_num=page_num,
+                evidence=evidence,
             )
+            if ok:
+                self.audit_repo.resolve_task_by_indicator(indicator_id, resolution_note=note or "人工補正完成")
+                self.audit_repo.log_operation(
+                    operator_code=engineer_code,
+                    role="engineer",
+                    action="ESG-05_CORRECT",
+                    detail=f"indicator_id={indicator_id}, value={value}",
+                )
         return ok
 
     # ---------- ExtractionRule 清冊 ----------

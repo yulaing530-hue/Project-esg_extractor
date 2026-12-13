@@ -13,16 +13,14 @@ if [ ! -x "$PY_BIN" ]; then
 fi
 
 pkill -f "streamlit run" || true
+pkill -f "web_server.py" || true
 pkill -f "api_server.py" || true
 
 nohup env HOST=0.0.0.0 API_PORT=8000 "$PY_BIN" /workspace/api_server.py \
   > /workspace/logs/backend.log 2>&1 &
 
-nohup "$PY_BIN" -m streamlit run /workspace/app.py \
-  --server.address=0.0.0.0 \
-  --server.port=3000 \
-  --server.headless=true \
+nohup env HOST=0.0.0.0 PORT=3000 API_PORT=8000 "$PY_BIN" /workspace/web_server.py \
   > /workspace/logs/frontend.log 2>&1 &
 
-echo "已背景啟動：Frontend (:3000) 與 Backend API (:8000/api/health)"
+echo "已背景啟動：Web SPA (:3000) 與 Backend API (:8000/api/health)"
 echo "檢查監聽：ss -lntp | grep -E ':(3000|8000)\\b'"

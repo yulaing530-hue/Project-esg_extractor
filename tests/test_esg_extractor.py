@@ -197,6 +197,16 @@ class TestVerifyMetric(unittest.TestCase):
         ok, _ = self.v("scope_1_2_emissions", "8,254,000 公噸", "", raw)
         self.assertTrue(ok)
 
+    def test_fabricated_evidence_rejected(self):
+        ok, reason = self.v(
+            "water_recycling_rate",
+            "86.5%",
+            "本公司不存在之虛構佐證敘述 86.5%",
+            "2024 年製程用水回收率為 86.5%。",
+        )
+        self.assertFalse(ok)
+        self.assertIn("佐證", reason)
+
     def test_none_value(self):
         self.assertFalse(self.v("water_recycling_rate", NONE_VALUE, "", WATER_PAGE)[0])
 
@@ -363,75 +373,6 @@ class TestRealReport(unittest.TestCase):
         doc.close()
         self.assertGreater(len(pages), 0)
         self.assertLessEqual(len(pages), 25)
-
-
-# ==========================================
-class TestStreamlitApp(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.tmp = tempfile.mkdtemp()
-        cls.old_env = {k: os.environ.get(k) for k in ("ESG_DB_URL", "GEMINI_API_KEY")}
-        os.environ["ESG_DB_URL"] = f"sqlite:///{os.path.join(cls.tmp, 'app.db')}"
-        os.environ.pop("GEMINI_API_KEY", None)
-        db = ESGDatabase(os.environ["ESG_DB_URL"])
-        ESGPipeline(db, ESGExtractor(llm_fn=fake_llm), request_interval=0,
-                    upload_dir=os.path.join(cls.tmp, "up")).ingest(make_pdf([SCOPE_PAGE]), "a.pdf", "台積電", 2024)
-
-    @classmethod
-    def tearDownClass(cls):
-        for k, v in cls.old_env.items():
-            if v is None:
-                os.environ.pop(k, None)
-            else:
-                os.environ[k] = v
-        shutil.rmtree(cls.tmp, ignore_errors=True)
-
-    def _app(self):
-        from streamlit.testing.v1 import AppTest
-
-        return AppTest.from_file(str(ROOT / "app.py"), default_timeout=60)
-
-    def test_user_view(self):
-        at = self._app().run()
-        self.assertFalse(at.exception, at.exception)
-        next(b for b in at.button if "STU-01" in b.label).click().run()
-        self.assertFalse(at.exception, at.exception)
-        self.assertEqual(len(at.tabs), 4)
-
-    def test_engineer_view_and_correct(self):
-        at = self._app()
-        at.session_state["current_user"] = {
-            "user_id": 3,
-            "username": "engineer",
-            "role": "engineer",
-            "operator_code": "ENG-01",
-            "display_label": "演算法工程師",
-        }
-        at.run()
-        self.assertFalse(at.exception, at.exception)
-        next(w for w in at.text_input if w.label.startswith("補正後數值")).input("91.2%")
-        next(b for b in at.button if "寫入補正" in b.label).click().run()
-        self.assertFalse(at.exception, at.exception)
-        db = ESGDatabase(os.environ["ESG_DB_URL"])
-        self.assertEqual(db.list_metrics(statuses=[STATUS_CORRECTED])[0]["value"], "91.2%")
-
-    def test_supervisor_view(self):
-        at = self._app()
-        at.session_state["current_user"] = {
-            "user_id": 4,
-            "username": "supervisor",
-            "role": "supervisor",
-            "operator_code": "SUP-01",
-            "display_label": "指導教授／管理者",
-        }
-        at.run()
-        self.assertFalse(at.exception, at.exception)
-        next(b for b in at.button if "隨機抽樣" in b.label).click().run()
-        self.assertFalse(at.exception, at.exception)
-        self.assertTrue(at.expander)  # 抽到樣本並顯示審查表單
-        next(b for b in at.button if b.label == "送出抽驗結果").click().run()
-        self.assertFalse(at.exception, at.exception)
-        self.assertGreaterEqual(ESGDatabase(os.environ["ESG_DB_URL"]).audit_summary()["audited"], 1)
 
 
 if __name__ == "__main__":

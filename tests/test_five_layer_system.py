@@ -45,11 +45,10 @@ class TestFiveLayerDAG(unittest.TestCase):
     """驗證五層架構嚴格遵守單向無循環相依 (DAG)。"""
 
     FORBIDDEN_IMPORTS = {
-        "foundation": {"external", "data_access", "domain", "presentation"},
-        "external": {"data_access", "domain", "presentation"},
-        "data_access": {"external", "domain", "presentation"},
-        "domain": {"presentation"},
-        "presentation": {"data_access", "external"},
+        "foundation": {"external", "data_access", "domain"},
+        "external": {"data_access", "domain"},
+        "data_access": {"external", "domain"},
+        "domain": set(),
     }
 
     def test_no_upward_or_cross_layer_violations(self):

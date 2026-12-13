@@ -13,12 +13,16 @@ ROLE_STUDENT = "student"
 ROLE_RESEARCHER = "researcher"
 ROLE_ENGINEER = "engineer"
 ROLE_SUPERVISOR = "supervisor"
+ROLE_GUEST = "guest"
+
+VALID_ASSIGNABLE_ROLES = (ROLE_STUDENT, ROLE_RESEARCHER, ROLE_ENGINEER, ROLE_SUPERVISOR)
 
 ROLE_LABELS: dict[str, str] = {
     ROLE_STUDENT: "學生",
     ROLE_RESEARCHER: "研究人員",
     ROLE_ENGINEER: "演算法工程師",
     ROLE_SUPERVISOR: "指導教授／管理者",
+    ROLE_GUEST: "訪客（唯讀體驗）",
 }
 
 ROLE_PERMISSIONS: dict[str, set[str]] = {
@@ -26,6 +30,7 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
     ROLE_RESEARCHER: {"ESG-01", "ESG-02", "ESG-03", "ESG-04", "ESG-06"},
     ROLE_ENGINEER: {"ESG-01", "ESG-05", "MANAGE_RULES"},
     ROLE_SUPERVISOR: {"ESG-01", "ESG-03", "ESG-04", "ESG-07", "VIEW_LOGS"},
+    ROLE_GUEST: {"ESG-01", "ESG-03"},
 }
 
 

@@ -1,13 +1,17 @@
 .env
+.token_secret
 database.env
 wireguard.conf
 id_ed*
 *.pem
 *.key
 *.db
+*.db-shm
+*.db-wal
 *.sqlite3
 uploads/
 logs/
+.firebase/
 __pycache__/
 *.pyc
 .pytest_cache/

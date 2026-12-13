@@ -143,10 +143,47 @@ classDiagram
     }
     class QualityAuditController {
         +list_pending_tasks()
+        +render_indicator_page_png(indicator_id, page_num)
         +correct_indicator(indicator_id, value, engineer_code, note)
+        +suggest_rule(metric_type, old_value, new_value, evidence, note)
         +get_g2_dashboard()
         +sample_for_audit(n, seed)
         +submit_audit(indicator_id, auditor_code, result, notes)
+    }
+    class BillCarbonRecord {
+        +int bill_id
+        +str org_unit
+        +str bill_type
+        +str invoice_no
+        +str billing_period
+        +float usage_amount
+        +float emission_factor
+        +float co2e_kg
+        +str scope_label
+        +str audit_status
+        +str audit_flags
+    }
+    class CarbonAuditController {
+        +simulate_carbon_fee(rate_twd, plan, min_re_pct)
+        +get_greenwashing_report()
+        +ingest_bill(org_unit, bill_type, file_bytes, manual_data)
+        +get_bill_preview_image(bill_id)
+        +review_bill(bill_id, decision, reviewer_code)
+        +list_bills(org_unit, bill_type, audit_status)
+        +export_iso14064_csv(operator_code, role)
+    }
+    class EvidenceQAController {
+        +ask(question, operator_code, role, llm_gateway, company, year)
+    }
+    class FirebaseAuthVerifier {
+        +str project_id
+        +verify_id_token(id_token)
+    }
+    class AuthController {
+        +authenticate(username, password)
+        +guest_login()
+        +firebase_login(claims)
+        +update_user(target_user_id, actor_code, role, is_active)
     }
 
     Company "1" --> "0..*" ESGReport : owns
@@ -158,6 +195,11 @@ classDiagram
     ESGExtractorController ..> ExtractionRule : reads
     QualityAuditController ..> AnnotationTask : resolves
     QualityAuditController ..> AuditRecord : records
+    CarbonAuditController ..> BillCarbonRecord : audits
+    CarbonAuditController ..> ESGIndicator : simulates
+    EvidenceQAController ..> ESGIndicator : grounds
+    AuthController ..> FirebaseAuthVerifier : verifies
+    AuthController ..> User : manages
     User "1" --> "0..*" AuditRecord : performs
 ```
 
@@ -266,6 +308,24 @@ erDiagram
         varchar role
         varchar action
     }
+    BILL_CARBON_RECORDS {
+        int bill_id PK
+        varchar org_unit
+        varchar bill_type
+        varchar invoice_no
+        varchar billing_period
+        float usage_amount
+        float co2e_kg
+        varchar scope_label
+        varchar audit_status
+        varchar file_path
+        varchar review_status
+        varchar reviewed_by
+    }
+    API_QUOTA_USAGE {
+        varchar usage_date PK
+        int calls_used
+    }
 ```
 
 ---
@@ -274,11 +334,11 @@ erDiagram
 
 ```mermaid
 flowchart TD
-    Presentation["Layer 1: presentation/\n(ReportUploadUI, IndicatorComparisonUI,\nReviewAndAnnotationUI, LoginUI)"]
-    ESGDomain["Layer 2: domain/\n(7 Entities + 3 Controllers)"]
-    DataAccess["Layer 3: data_access/\n(DatabaseManager, Repositories, FileStorageDAO)"]
-    ExternalIntegration["Layer 4: external/\n(PDFParserService, ExternalLLMGateway,\nWebFallbackClient, APIQuotaMonitor)"]
-    SystemFoundation["Layer 5: foundation/\n(ConfigManager, LoggerService,\nAuthRoleHelper, ExportFormatter)"]
+    Presentation["Layer 1: web/ + api_server.py\n(Pure Python Web SPA, ECharts,\nREST API, Visual Grounding)"]
+    ESGDomain["Layer 2: domain/\n(7 Entities + 4 Controllers\n含 CarbonAuditController)"]
+    DataAccess["Layer 3: data_access/\n(DatabaseManager, Repositories,\nBillRepository, FileStorageDAO)"]
+    ExternalIntegration["Layer 4: external/\n(PDFParserService, ExternalLLMGateway Vision,\nWebFallbackClient, APIQuotaMonitor)"]
+    SystemFoundation["Layer 5: foundation/\n(ConfigManager, CarbonRules, LoggerService,\nAuthRoleHelper, ExportFormatter)"]
 
     Presentation -->|"«use» #1"| ESGDomain
     Presentation -->|"«use» #6"| SystemFoundation

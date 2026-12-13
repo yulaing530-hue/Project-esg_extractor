@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+
+<html class="light" lang="zh-Hant"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>半導體產業 ESG 指標萃取系統 — 系統登入</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Noto+Sans+TC:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary-fixed-variant": "#00504a",
+            "secondary": "#545f73",
+            "secondary-container": "#d5e0f8",
+            "primary-fixed-dim": "#80d5cb",
+            "on-tertiary-fixed": "#00201d",
+            "secondary-fixed-dim": "#bcc7de",
+            "on-secondary-fixed-variant": "#3c475a",
+            "surface-container": "#edeeef",
+            "on-tertiary-container": "#91fdef",
+            "surface-dim": "#d9dadb",
+            "on-background": "#191c1d",
+            "on-secondary-fixed": "#111c2d",
+            "on-surface-variant": "#3e4947",
+            "secondary-fixed": "#d8e3fb",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-container": "#586377",
+            "surface-container-high": "#e7e8e9",
+            "on-secondary": "#ffffff",
+            "inverse-primary": "#80d5cb",
+            "background": "#f8f9fa",
+            "primary-container": "#0f766e",
+            "surface-container-highest": "#e1e3e4",
+            "tertiary-fixed-dim": "#6bd8cb",
+            "surface-bright": "#f8f9fa",
+            "tertiary-container": "#00776d",
+            "surface": "#f8f9fa",
+            "surface-container-low": "#f3f4f5",
+            "on-error-container": "#93000a",
+            "on-error": "#ffffff",
+            "on-surface": "#191c1d",
+            "primary": "#005c55",
+            "tertiary": "#005c54",
+            "inverse-surface": "#2e3132",
+            "on-tertiary": "#ffffff",
+            "on-primary": "#ffffff",
+            "surface-tint": "#006a63",
+            "surface-variant": "#e1e3e4",
+            "outline-variant": "#bdc9c6",
+            "on-primary-container": "#a3faef",
+            "on-tertiary-fixed-variant": "#005049",
+            "on-primary-fixed": "#00201d",
+            "tertiary-fixed": "#89f5e7",
+            "inverse-on-surface": "#f0f1f2",
+            "error-container": "#ffdad6",
+            "error": "#ba1a1a",
+            "outline": "#6e7977",
+            "primary-fixed": "#9cf2e8"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "margin": "1.5rem",
+            "gutter": "1rem",
+            "space-md": "1rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "body-lg": ["Noto Sans TC"],
+            "label-lg": ["JetBrains Mono"],
+            "headline-lg": ["Noto Sans TC"],
+            "title-lg": ["Noto Sans TC"],
+            "headline-lg-mobile": ["Noto Sans TC"],
+            "label-md": ["JetBrains Mono"],
+            "headline-sm": ["Noto Sans TC"],
+            "label-sm": ["JetBrains Mono"],
+            "body-sm": ["Noto Sans TC"],
+            "title-md": ["Noto Sans TC"],
+            "body-md": ["Noto Sans TC"],
+            "headline-md": ["Noto Sans TC"]
+          },
+          "fontSize": {
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "title-lg": ["18px", { "lineHeight": "26px", "fontWeight": "500" }],
+            "headline-lg-mobile": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.03em", "fontWeight": "500" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "500" }],
+            "body-sm": ["12px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "title-md": ["16px", { "lineHeight": "24px", "fontWeight": "500" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-surface text-on-surface min-h-screen flex flex-col antialiased">
+<!-- Top Bar -->
+<header class="w-full bg-surface-container-lowest px-space-lg py-space-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-md">
+<div class="flex items-center gap-space-md">
+<div class="w-10 h-10 rounded-lg bg-primary-container/10 border border-outline-variant/60 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary-container" data-icon="eco" style="font-variation-settings: 'FILL' 1;">eco</span>
+</div>
+<div>
+<h1 class="font-headline-sm text-headline-sm text-on-surface font-bold tracking-tight">半導體產業 ESG 指標萃取系統</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant">台灣半導體企業永續報告書解析、防幻覺驗證與跨廠數據稽核平台</p>
+</div>
+</div>
+<div class="flex items-center self-start sm:self-center">
+<span class="inline-flex items-center gap-space-xs px-space-sm py-space-xs rounded-lg bg-primary-container/10 text-primary font-label-sm text-label-sm border border-primary/20">
+<span class="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+        CLEANROOM AUDIT SYSTEM
+      </span>
+</div>
+</header>
+<!-- Main Content Area -->
+<main class="flex-1 flex items-center justify-center px-margin py-space-xl">
+<div class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+<!-- Left Column (~42% / 5 cols): Credentials Login Card -->
+<section class="lg:col-span-5 bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-space-lg">
+<div class="mb-space-lg">
+<div class="flex items-center gap-space-sm mb-space-xs">
+<span class="material-symbols-outlined text-primary text-title-md" data-icon="lock">lock</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">系統登入</h2>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">請輸入授權操作帳號與密碼以進入稽核作業環境</p>
+</div>
+<form class="space-y-space-md" id="login-form" onsubmit="handleLoginSubmit(event)">
+<div>
+<label class="block font-body-md text-body-md text-on-surface font-medium mb-space-xs" for="account-input">帳號</label>
+<input class="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-space-md py-2.5 font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary-container/30 focus:border-primary-container transition-colors" id="account-input" placeholder="請輸入操作帳號" required="" type="text"/>
+</div>
+<div>
+<label class="block font-body-md text-body-md text-on-surface font-medium mb-space-xs" for="password-input">密碼</label>
+<div class="relative">
+<input class="w-full bg-surface-container-lowest border border-outline-variant rounded-lg px-space-md py-2.5 pr-10 font-body-md text-body-md text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary-container/30 focus:border-primary-container transition-colors" id="password-input" placeholder="請輸入密碼" required="" type="password"/>
+<button aria-label="顯示或隱藏密碼" class="absolute inset-y-0 right-0 px-space-sm flex items-center text-on-surface-variant hover:text-on-surface transition-colors" onclick="togglePasswordVisibility()" type="button">
+<span class="material-symbols-outlined text-title-md" data-icon="visibility" id="visibility-icon">visibility</span>
+</button>
+</div>
+</div>
+<div class="hidden rounded-lg px-space-md py-space-sm bg-primary-container/10 border border-primary/20 text-primary font-body-sm text-body-sm flex items-center gap-space-sm" id="login-feedback">
+<span class="material-symbols-outlined text-title-md" data-icon="check_circle">check_circle</span>
+<span id="login-feedback-text"></span>
+</div>
+<button class="w-full bg-primary-container hover:bg-primary text-on-primary font-body-md text-body-md font-medium py-2.5 px-space-md rounded-lg transition-all duration-200 active:scale-[0.98] flex items-center justify-center gap-space-sm" type="submit">
+<span>登入系統</span>
+<span class="material-symbols-outlined text-title-md" data-icon="arrow_forward">arrow_forward</span>
+</button>
+</form>
+</section>
+<!-- Right Column (~58% / 7 cols): Quick Role Login Directory -->
+<section class="lg:col-span-7 bg-surface-container-lowest border border-outline-variant/60 rounded-xl p-space-lg">
+<div class="mb-space-lg flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-xs">
+<div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface">測試帳號目錄（一鍵登入）</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">選擇去識別化測試角色以快速代入憑證並驗證權限視圖</p>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant bg-surface-container-low px-space-sm py-space-xs rounded-lg border border-outline-variant/50 self-start sm:self-center">
+            4 ROLES AVAILABLE
+          </span>
+</div>
+<div class="divide-y divide-surface-container-high border border-outline-variant/50 rounded-xl overflow-hidden">
+<!-- Role 1: 學生 -->
+<div class="bg-surface-container-lowest p-space-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-md hover:bg-surface-container-low/60 transition-colors">
+<div class="space-y-space-xs">
+<div class="flex items-center gap-space-sm">
+<span class="font-title-md text-title-md text-on-surface font-medium">學生</span>
+<span class="font-label-sm text-label-sm bg-primary-container/10 text-primary px-space-sm py-0.5 rounded-lg border border-primary/20">STU-01</span>
+</div>
+<div class="font-label-md text-label-md text-on-surface-variant">student / esg2026</div>
+</div>
+<button class="bg-surface-container-lowest hover:bg-surface-container text-on-surface border border-outline-variant rounded-lg px-space-md py-space-sm font-label-md text-label-md transition-all duration-200 active:scale-[0.98] shrink-0" onclick="quickLogin('student', 'esg2026', 'STU-01', '學生')" type="button">
+              以 STU-01 登入
+            </button>
+</div>
+<!-- Role 2: 研究人員 -->
+<div class="bg-surface-container-lowest p-space-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-md hover:bg-surface-container-low/60 transition-colors">
+<div class="space-y-space-xs">
+<div class="flex items-center gap-space-sm">
+<span class="font-title-md text-title-md text-on-surface font-medium">研究人員</span>
+<span class="font-label-sm text-label-sm bg-primary-container/10 text-primary px-space-sm py-0.5 rounded-lg border border-primary/20">RES-01</span>
+</div>
+<div class="font-label-md text-label-md text-on-surface-variant">researcher / esg2026</div>
+</div>
+<button class="bg-surface-container-lowest hover:bg-surface-container text-on-surface border border-outline-variant rounded-lg px-space-md py-space-sm font-label-md text-label-md transition-all duration-200 active:scale-[0.98] shrink-0" onclick="quickLogin('researcher', 'esg2026', 'RES-01', '研究人員')" type="button">
+              以 RES-01 登入
+            </button>
+</div>
+<!-- Role 3: 演算法工程師 -->
+<div class="bg-surface-container-lowest p-space-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-md hover:bg-surface-container-low/60 transition-colors">
+<div class="space-y-space-xs">
+<div class="flex items-center gap-space-sm">
+<span class="font-title-md text-title-md text-on-surface font-medium">演算法工程師</span>
+<span class="font-label-sm text-label-sm bg-primary-container/10 text-primary px-space-sm py-0.5 rounded-lg border border-primary/20">ENG-01</span>
+</div>
+<div class="font-label-md text-label-md text-on-surface-variant">engineer / esg2026</div>
+</div>
+<button class="bg-surface-container-lowest hover:bg-surface-container text-on-surface border border-outline-variant rounded-lg px-space-md py-space-sm font-label-md text-label-md transition-all duration-200 active:scale-[0.98] shrink-0" onclick="quickLogin('engineer', 'esg2026', 'ENG-01', '演算法工程師')" type="button">
+              以 ENG-01 登入
+            </button>
+</div>
+<!-- Role 4: 指導教授／管理者 -->
+<div class="bg-surface-container-lowest p-space-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-md hover:bg-surface-container-low/60 transition-colors">
+<div class="space-y-space-xs">
+<div class="flex items-center gap-space-sm">
+<span class="font-title-md text-title-md text-on-surface font-medium">指導教授／管理者</span>
+<span class="font-label-sm text-label-sm bg-primary-container/10 text-primary px-space-sm py-0.5 rounded-lg border border-primary/20">SUP-01</span>
+</div>
+<div class="font-label-md text-label-md text-on-surface-variant">supervisor / esg2026</div>
+</div>
+<button class="bg-surface-container-lowest hover:bg-surface-container text-on-surface border border-outline-variant rounded-lg px-space-md py-space-sm font-label-md text-label-md transition-all duration-200 active:scale-[0.98] shrink-0" onclick="quickLogin('supervisor', 'esg2026', 'SUP-01', '指導教授／管理者')" type="button">
+              以 SUP-01 登入
+            </button>
+</div>
+</div>
+</section>
+</div>
+</main>
+<script>
+    function togglePasswordVisibility() {
+      const passwordInput = document.getElementById('password-input');
+      const visibilityIcon = document.getElementById('visibility-icon');
+      if (passwordInput.type === 'password') {
+        passwordInput.type = 'text';
+        visibilityIcon.textContent = 'visibility_off';
+      } else {
+        passwordInput.type = 'password';
+        visibilityIcon.textContent = 'visibility';
+      }
+    }
+
+    function showFeedback(message) {
+      const feedback = document.getElementById('login-feedback');
+      const feedbackText = document.getElementById('login-feedback-text');
+      feedbackText.textContent = message;
+      feedback.classList.remove('hidden');
+    }
+
+    function quickLogin(account, password, badge, roleName) {
+      document.getElementById('account-input').value = account;
+      document.getElementById('password-input').value = password;
+      showFeedback(`已代入 ${badge}（${roleName}）測試憑證，正在驗證權限...`);
+    }
+
+    function handleLoginSubmit(event) {
+      event.preventDefault();
+      const account = document.getElementById('account-input').value.trim();
+      if (account) {
+        showFeedback(`帳號「${account}」驗證成功，正在載入稽核儀表板...`);
+      }
+    }
+  </script>
+</body></html>

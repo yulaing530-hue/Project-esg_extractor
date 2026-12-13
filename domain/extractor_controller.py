@@ -32,6 +32,7 @@ from foundation.number_utils import (
     STATUS_NEEDS_REVIEW,
     STATUS_VALIDATED,
     extract_numbers,
+    normalize_pdf_text,
     value_number_tokens,
 )
 
@@ -92,10 +93,22 @@ class ESGExtractorController:
             if not 0 < pct <= 100:
                 return False, f"百分比數值 {pct} 不在 0~100% 範圍", 0.3
 
-        raw_nums = set(extract_numbers(raw_text))
-        raw_digits = re.sub(r"\D", "", raw_text)
+        normalized_raw = normalize_pdf_text(raw_text)
+        raw_nums = set(extract_numbers(normalized_raw))
+        raw_digits = re.sub(r"\D", "", normalized_raw)
+        ev_text = (evidence or "").strip()
+        if ev_text and ev_text != NONE_VALUE:
+            compact_raw = re.sub(r"\s+", "", normalized_raw)
+            compact_ev = re.sub(r"\s+", "", normalize_pdf_text(ev_text))
+            if len(compact_ev) >= 8 and compact_ev not in compact_raw:
+                return False, "原文佐證與報告書內容不符 (疑似偽造佐證)", 0.3
+
+        ev_nums_for_small = set(extract_numbers(ev_text)) if ev_text and ev_text != NONE_VALUE else set()
         for t in tokens:
-            if float(t.replace(",", "")) in raw_nums:
+            num_val = float(t.replace(",", ""))
+            if "." not in t and num_val < 100 and ev_nums_for_small and num_val not in ev_nums_for_small:
+                return False, f"小數值 {t} 未出現在原文佐證中 (疑似誤抓頁碼)", 0.35
+            if num_val in raw_nums:
                 continue
             digits = re.sub(r"\D", "", t)
             if len(digits) >= 5 and digits in raw_digits:
@@ -113,6 +126,7 @@ class ESGExtractorController:
         uploaded_by: str = "STU-01",
         force: bool = False,
         progress: ProgressFn | None = None,
+        vision_fallback: bool = False,
     ) -> dict:
         progress = progress or (lambda done, total, msg: None)
 
@@ -139,10 +153,15 @@ class ESGExtractorController:
                 "message": f"此檔案已於 {existing['uploaded_at']} 上傳過 (報告 #{existing['report_id']})，顯示既有結果。",
             }
 
+        source_type = "PDF"
         try:
             doc = self.pdf_service.open_pdf(data)
         except PDFValidationError as e:
-            return {"status": "ERROR", "encrypted_or_invalid": True, "message": str(e)}
+            if vision_fallback and "文字層" in str(e):
+                doc = self.pdf_service.open_pdf(data, allow_scanned=True)
+                source_type = "PDF_VISION"
+            else:
+                return {"status": "ERROR", "encrypted_or_invalid": True, "message": str(e)}
 
         if existing and force:
             self.report_repo.delete_report(existing["report_id"])
@@ -157,18 +176,21 @@ class ESGExtractorController:
             page_count=doc.page_count,
             uploaded_by=uploaded_by,
             language=language,
-            source_type="PDF",
+            source_type=source_type,
         )
 
         strong_kws = self.indicator_repo.get_active_patterns("STRONG_KEYWORD")
         normal_kws = self.indicator_repo.get_active_patterns("KEYWORD")
         try:
-            pages = self.pdf_service.find_candidate_pages(
-                doc,
-                max_pages=int(os.environ.get("ESG_MAX_PAGES", "25")),
-                strong_keywords=strong_kws or None,
-                keywords=(strong_kws + normal_kws) if (strong_kws or normal_kws) else None,
-            )
+            if source_type == "PDF_VISION":
+                pages = self.pdf_service.render_pdf_pages_as_images(doc, max_pages=5)
+            else:
+                pages = self.pdf_service.find_candidate_pages(
+                    doc,
+                    max_pages=int(os.environ.get("ESG_MAX_PAGES", "25")),
+                    strong_keywords=strong_kws or None,
+                    keywords=(strong_kws + normal_kws) if (strong_kws or normal_kws) else None,
+                )
         finally:
             doc.close()
 
@@ -249,7 +271,14 @@ class ESGExtractorController:
                 time.sleep(self.request_interval)
             scanned += 1
             try:
-                res = self.llm_gateway.call_llm(page["text"], language=language)
+                if page.get("image_bytes"):
+                    res = self.llm_gateway.call_llm_vision(
+                        page["image_bytes"],
+                        mime_type=page.get("mime_type", "image/png"),
+                        language=language,
+                    )
+                else:
+                    res = self.llm_gateway.call_llm(page["text"], language=language)
                 llm_success += 1
             except Exception as e:
                 llm_errors.append(f"第 {page['page_num']} 頁：{e}")
@@ -257,12 +286,13 @@ class ESGExtractorController:
                     break
                 continue
 
+            raw_page_text = page.get("text") or res.get("evidence") or ""
             for mt in METRIC_TYPES:
                 value = res.get(mt, NONE_VALUE)
                 if mt in found or value == NONE_VALUE:
                     continue
                 ok, reason, conf = self.verify_metric(
-                    mt, value, res.get("evidence", ""), page["text"], extra_blacklist=extra_blacklist
+                    mt, value, res.get("evidence", ""), raw_page_text, extra_blacklist=extra_blacklist
                 )
                 status = STATUS_VALIDATED if ok else STATUS_NEEDS_REVIEW
                 iid = self.indicator_repo.add_indicator(

@@ -1,0 +1,338 @@
+import { STATE } from "../state.js";
+import { api, esc, fetchImageObjectUrl, statusBadge, toast } from "../api.js";
+
+let activeObjectUrl = "";
+
+async function loadPagePreview(indicatorId, page) {
+  const box = document.getElementById("eng-pdf-preview");
+  const imgBox = document.getElementById("eng-pdf-image-wrap");
+  const pageLbl = document.getElementById("eng-preview-page");
+  if (!box || !imgBox) return;
+  const targetPage = Math.max(1, Number(page) || 1);
+  STATE.engineerData.previewPage = targetPage;
+  if (pageLbl) pageLbl.textContent = String(targetPage);
+
+  if (STATE.engineerData.previewTab === "image") {
+    box.classList.add("hidden");
+    imgBox.classList.remove("hidden");
+    imgBox.innerHTML = `<div class="text-xs text-slate-500 p-4">渲染第 ${targetPage} 頁螢光亮框圖片中...</div>`;
+    try {
+      if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
+      activeObjectUrl = await fetchImageObjectUrl(
+        `/api/indicators/${encodeURIComponent(indicatorId)}/page-image?page=${targetPage}`
+      );
+      imgBox.innerHTML = `<img src="${activeObjectUrl}" alt="PDF page ${targetPage}" class="w-full rounded border border-slate-200" />`;
+    } catch (err) {
+      imgBox.innerHTML = `<div class="text-xs text-slate-500 p-4">${esc(err.message)}（可切換上方「純文字」分頁檢視）</div>`;
+    }
+    return;
+  }
+
+  imgBox.classList.add("hidden");
+  box.classList.remove("hidden");
+  box.textContent = `載入第 ${targetPage} 頁原文中...`;
+  try {
+    const res = await api(`/api/engineer/page-text?indicator_id=${encodeURIComponent(indicatorId)}&page=${targetPage}`);
+    box.textContent = res.text || "（此筆指標無實體 PDF 檔案或該頁無文字內容，可能為 SEED 範例或純文字備援資料）";
+  } catch (err) {
+    box.textContent = `原文預覽失敗：${err.message}`;
+  }
+}
+
+export async function renderEngineerView() {
+  const root = document.getElementById("view-root");
+  const data = await api(`/api/engineer/tasks?all=${STATE.engineerData.showAll}`);
+  const rows = data.indicators || [];
+  const metricNames = STATE.meta?.metric_types || {};
+  if (!STATE.engineerData.selectedId || !rows.some((r) => r.metric_id === STATE.engineerData.selectedId)) {
+    STATE.engineerData.selectedId = rows[0]?.metric_id || null;
+  }
+  const cur = rows.find((r) => r.metric_id === STATE.engineerData.selectedId);
+  if (cur) {
+    STATE.engineerData.previewPage = cur.page_num || 1;
+  }
+  const sug = STATE.engineerData.suggestedRule;
+
+  root.innerHTML = `
+    <div class="clean-card p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-xl font-bold text-slate-900">演算法工程師標註與補正工作台（ESG-05）</h1>
+        <p class="text-xs text-slate-500 mt-1">未結案待補正任務：${data.tasks.length} 筆</p>
+      </div>
+      <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+        <input id="eng-show-all" type="checkbox" class="accent-teal-700" ${STATE.engineerData.showAll ? "checked" : ""} />
+        顯示所有指標（含已驗證）
+      </label>
+    </div>
+
+    ${
+      sug
+        ? `<div class="clean-card p-4 mb-5 border-teal-300 bg-teal-50 flex flex-wrap items-center justify-between gap-3">
+            <div class="text-xs text-teal-900">
+              <b>規則反推閉環建議（Data Flywheel）</b>：建議新增 <span class="mono font-bold">${esc(sug.rule_kind)}</span> 詞彙「<b>${esc(sug.pattern)}</b>」至 D3 規則清冊（${esc(sug.description)}）
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="accept-suggested-rule" class="btn-primary text-xs py-1 px-3">一鍵寫入 D3 規則</button>
+              <button id="dismiss-suggested-rule" class="btn-secondary text-xs py-1 px-2.5">略過</button>
+            </div>
+          </div>`
+        : ""
+    }
+
+    ${
+      !cur
+        ? `<div class="clean-card p-8 text-sm text-teal-800 bg-teal-50 border-teal-200">目前沒有待補正項目。</div>`
+        : `
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-5 clean-card p-4 space-y-2 max-h-[600px] overflow-y-auto">
+          <div class="text-xs font-semibold text-slate-600 mb-2">選擇要補正的指標</div>
+          ${rows
+            .map(
+              (r) => `
+            <button class="w-full text-left p-3 rounded-md border transition ${
+              r.metric_id === cur.metric_id
+                ? "border-teal-600 bg-teal-50/70"
+                : "border-slate-200 hover:bg-slate-50"
+            } eng-pick-btn" data-id="${r.metric_id}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-900">#${r.metric_id} · ${esc(r.company_name)} (${r.year})</span>
+                ${statusBadge(r.status)}
+              </div>
+              <div class="text-xs text-slate-600 mt-1">${esc(metricNames[r.metric_type])}：<span class="mono font-semibold">${esc(r.value)}</span></div>
+            </button>
+          `
+            )
+            .join("")}
+        </div>
+
+        <div class="lg:col-span-7 space-y-5">
+          <form id="eng-fix-form" class="clean-card p-5 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+              <div>
+                <div class="text-sm font-bold text-slate-900">#${cur.metric_id} · ${esc(cur.company_name)} · ${esc(metricNames[cur.metric_type])}</div>
+                <div class="text-xs text-amber-700 mt-1">${esc(cur.review_reason || "人工覆核")}</div>
+              </div>
+              ${statusBadge(cur.status)}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">補正後數值（含單位）</label>
+                <input id="fix-value" class="field-input mono" value="${cur.value === "無" ? "" : esc(cur.value)}" required />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">來源頁碼</label>
+                <input id="fix-page" type="number" class="field-input mono" value="${cur.page_num || 1}" min="1" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">原文佐證</label>
+              <textarea id="fix-evidence" rows="3" class="field-input text-xs">${esc(cur.evidence || "")}</textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">補正說明</label>
+              <input id="fix-note" class="field-input text-xs" value="表格跨欄 / 斷字，人工確認" />
+            </div>
+            <button id="eng-fix-submit" type="submit" class="btn-primary">寫入補正並結案任務</button>
+          </form>
+
+          <div class="clean-card p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold text-slate-900">PDF 來源頁溯源</span>
+                <button id="tab-preview-image" type="button" class="chip-pill text-xs ${STATE.engineerData.previewTab === "image" ? "selected" : ""}">亮框圖片</button>
+                <button id="tab-preview-text" type="button" class="chip-pill text-xs ${STATE.engineerData.previewTab === "text" ? "selected" : ""}">純文字</button>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="eng-prev-page" type="button" class="btn-secondary text-xs py-1 px-2.5">上一頁</button>
+                <span class="text-xs mono text-slate-600">第 <b id="eng-preview-page">${STATE.engineerData.previewPage}</b> 頁</span>
+                <button id="eng-next-page" type="button" class="btn-secondary text-xs py-1 px-2.5">下一頁</button>
+              </div>
+            </div>
+            <div id="eng-pdf-image-wrap"></div>
+            <div id="eng-pdf-preview" class="pdf-preview-box hidden">載入中...</div>
+          </div>
+        </div>
+      </div>
+    `
+    }
+  `;
+
+  if (sug) {
+    document.getElementById("accept-suggested-rule").onclick = async () => {
+      try {
+        await api("/api/engineer/rules", { method: "POST", body: sug });
+        STATE.engineerData.suggestedRule = null;
+        toast(`已新增規則「${sug.pattern}」至 D3 清冊`);
+        renderEngineerView();
+      } catch (err) {
+        toast(err.message, "error");
+      }
+    };
+    document.getElementById("dismiss-suggested-rule").onclick = () => {
+      STATE.engineerData.suggestedRule = null;
+      renderEngineerView();
+    };
+  }
+
+  document.getElementById("eng-show-all").onchange = (e) => {
+    STATE.engineerData.showAll = e.target.checked;
+    renderEngineerView();
+  };
+  document.querySelectorAll(".eng-pick-btn").forEach((btn) => {
+    btn.onclick = () => {
+      STATE.engineerData.selectedId = Number(btn.dataset.id);
+      renderEngineerView();
+    };
+  });
+
+  if (cur) {
+    loadPagePreview(cur.metric_id, STATE.engineerData.previewPage);
+    document.getElementById("tab-preview-image").onclick = () => {
+      STATE.engineerData.previewTab = "image";
+      renderEngineerView();
+    };
+    document.getElementById("tab-preview-text").onclick = () => {
+      STATE.engineerData.previewTab = "text";
+      renderEngineerView();
+    };
+    document.getElementById("eng-prev-page").onclick = () => {
+      loadPagePreview(cur.metric_id, Math.max(1, (STATE.engineerData.previewPage || 1) - 1));
+    };
+    document.getElementById("eng-next-page").onclick = () => {
+      loadPagePreview(cur.metric_id, (STATE.engineerData.previewPage || 1) + 1);
+    };
+  }
+
+  const form = document.getElementById("eng-fix-form");
+  if (form && cur) {
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("eng-fix-submit");
+      btn.disabled = true;
+      try {
+        const res = await api("/api/engineer/correct", {
+          method: "POST",
+          body: {
+            indicator_id: cur.metric_id,
+            value: document.getElementById("fix-value").value.trim(),
+            page_num: Number(document.getElementById("fix-page").value),
+            evidence: document.getElementById("fix-evidence").value,
+            note: document.getElementById("fix-note").value,
+          },
+        });
+        STATE.comparisonRows = null;
+        STATE.engineerData.suggestedRule = res.suggested_rule || null;
+        toast(`#${cur.metric_id} 已補正並結案任務`);
+        await renderEngineerView();
+      } catch (err) {
+        toast(err.message, "error");
+        btn.disabled = false;
+      }
+    };
+  }
+}
+
+export async function renderRulesView() {
+  const root = document.getElementById("view-root");
+  const data = await api("/api/engineer/rules");
+  const rules = data.rules || [];
+  const metricNames = STATE.meta?.metric_types || {};
+
+  root.innerHTML = `
+    <div class="clean-card p-5 mb-5">
+      <h1 class="text-xl font-bold text-slate-900">萃取規則與黑名單清冊（交付物 D3）</h1>
+      <p class="text-xs text-slate-500 mt-1">維護關鍵字評分詞彙與防幻覺排除黑名單，新增後即時生效</p>
+    </div>
+
+    <form id="add-rule-form" class="clean-card p-4 mb-5 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">適用指標</label>
+        <select id="rule-mt" class="field-input text-xs">
+          <option value="ALL">ALL</option>
+          ${Object.entries(metricNames).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">規則類型</label>
+        <select id="rule-kind" class="field-input text-xs">
+          <option value="STRONG_KEYWORD">STRONG_KEYWORD</option>
+          <option value="KEYWORD">KEYWORD</option>
+          <option value="BLACKLIST">BLACKLIST</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">關鍵字 / 排除詞</label>
+        <input id="rule-pattern" class="field-input text-xs" required />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">說明</label>
+        <input id="rule-desc" class="field-input text-xs" />
+      </div>
+      <button id="add-rule-btn" type="submit" class="btn-primary">新增規則</button>
+    </form>
+
+    <div class="clean-card overflow-hidden">
+      <table class="data-table">
+        <thead><tr><th>ID</th><th>類型</th><th>指標</th><th>詞彙</th><th>說明</th><th>狀態</th></tr></thead>
+        <tbody>
+          ${rules
+            .map(
+              (r) => `
+            <tr>
+              <td class="mono text-xs">#${r.rule_id}</td>
+              <td class="mono text-xs">${esc(r.rule_kind)}</td>
+              <td class="text-xs">${esc(r.metric_type)}</td>
+              <td class="font-semibold">${esc(r.pattern)}</td>
+              <td class="text-xs text-slate-500">${esc(r.description)}</td>
+              <td>
+                <button class="btn-secondary text-xs py-1 px-2.5 toggle-rule-btn" data-id="${r.rule_id}" data-active="${r.is_active ? 1 : 0}">
+                  ${r.is_active ? "啟用中" : "已停用"}
+                </button>
+              </td>
+            </tr>
+          `
+            )
+            .join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  document.getElementById("add-rule-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("add-rule-btn");
+    btn.disabled = true;
+    try {
+      await api("/api/engineer/rules", {
+        method: "POST",
+        body: {
+          metric_type: document.getElementById("rule-mt").value,
+          rule_kind: document.getElementById("rule-kind").value,
+          pattern: document.getElementById("rule-pattern").value.trim(),
+          description: document.getElementById("rule-desc").value.trim(),
+        },
+      });
+      toast("已新增規則");
+      renderRulesView();
+    } catch (err) {
+      toast(err.message, "error");
+      btn.disabled = false;
+    }
+  };
+
+  document.querySelectorAll(".toggle-rule-btn").forEach((btn) => {
+    btn.onclick = async () => {
+      btn.disabled = true;
+      try {
+        await api("/api/engineer/rules/toggle", {
+          method: "POST",
+          body: { rule_id: Number(btn.dataset.id), is_active: btn.dataset.active !== "1" },
+        });
+        renderRulesView();
+      } catch (err) {
+        toast(err.message, "error");
+        btn.disabled = false;
+      }
+    };
+  });
+}
