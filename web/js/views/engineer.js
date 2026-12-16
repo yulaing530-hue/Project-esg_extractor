@@ -3,7 +3,11 @@ import { api, esc, fetchImageObjectUrl, statusBadge, toast } from "../api.js";
 
 let activeObjectUrl = "";
 
-async function loadPagePreview(indicatorId, page) {
+function hasPhysicalPdf(row) {
+  return Boolean(row && row.file_path && row.source_type !== "SEED" && row.source_type !== "WEB_TEXT");
+}
+
+async function loadPagePreview(indicatorId, page, curRow = null) {
   const box = document.getElementById("eng-pdf-preview");
   const imgBox = document.getElementById("eng-pdf-image-wrap");
   const pageLbl = document.getElementById("eng-preview-page");
@@ -15,6 +19,10 @@ async function loadPagePreview(indicatorId, page) {
   if (STATE.engineerData.previewTab === "image") {
     box.classList.add("hidden");
     imgBox.classList.remove("hidden");
+    if (curRow && !hasPhysicalPdf(curRow)) {
+      imgBox.innerHTML = `<div class="text-xs text-slate-500 p-4">此筆指標無實體 PDF 檔案（範例或純文字備援資料），請切換上方「純文字」分頁檢視。</div>`;
+      return;
+    }
     imgBox.innerHTML = `<div class="text-xs text-slate-500 p-4">渲染第 ${targetPage} 頁螢光亮框圖片中...</div>`;
     try {
       if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
@@ -23,7 +31,7 @@ async function loadPagePreview(indicatorId, page) {
       );
       imgBox.innerHTML = `<img src="${activeObjectUrl}" alt="PDF page ${targetPage}" class="w-full rounded border border-slate-200" />`;
     } catch (err) {
-      imgBox.innerHTML = `<div class="text-xs text-slate-500 p-4">${esc(err.message)}（可切換上方「純文字」分頁檢視）</div>`;
+      imgBox.innerHTML = `<div class="text-xs text-slate-500 p-4">${esc(err.message)}，請切換上方「純文字」分頁檢視。</div>`;
     }
     return;
   }
@@ -40,6 +48,7 @@ async function loadPagePreview(indicatorId, page) {
 }
 
 export async function renderEngineerView() {
+  const prevY = window.scrollY;
   const root = document.getElementById("view-root");
   const data = await api(`/api/engineer/tasks?all=${STATE.engineerData.showAll}`);
   const rows = data.indicators || [];
@@ -50,6 +59,9 @@ export async function renderEngineerView() {
   const cur = rows.find((r) => r.metric_id === STATE.engineerData.selectedId);
   if (cur) {
     STATE.engineerData.previewPage = cur.page_num || 1;
+    if (!hasPhysicalPdf(cur)) {
+      STATE.engineerData.previewTab = "text";
+    }
   }
   const sug = STATE.engineerData.suggestedRule;
 
@@ -186,20 +198,24 @@ export async function renderEngineerView() {
   });
 
   if (cur) {
-    loadPagePreview(cur.metric_id, STATE.engineerData.previewPage);
+    loadPagePreview(cur.metric_id, STATE.engineerData.previewPage, cur);
     document.getElementById("tab-preview-image").onclick = () => {
       STATE.engineerData.previewTab = "image";
-      renderEngineerView();
+      document.getElementById("tab-preview-image").classList.add("selected");
+      document.getElementById("tab-preview-text").classList.remove("selected");
+      loadPagePreview(cur.metric_id, STATE.engineerData.previewPage, cur);
     };
     document.getElementById("tab-preview-text").onclick = () => {
       STATE.engineerData.previewTab = "text";
-      renderEngineerView();
+      document.getElementById("tab-preview-text").classList.add("selected");
+      document.getElementById("tab-preview-image").classList.remove("selected");
+      loadPagePreview(cur.metric_id, STATE.engineerData.previewPage, cur);
     };
     document.getElementById("eng-prev-page").onclick = () => {
-      loadPagePreview(cur.metric_id, Math.max(1, (STATE.engineerData.previewPage || 1) - 1));
+      loadPagePreview(cur.metric_id, Math.max(1, (STATE.engineerData.previewPage || 1) - 1), cur);
     };
     document.getElementById("eng-next-page").onclick = () => {
-      loadPagePreview(cur.metric_id, (STATE.engineerData.previewPage || 1) + 1);
+      loadPagePreview(cur.metric_id, (STATE.engineerData.previewPage || 1) + 1, cur);
     };
   }
 
@@ -230,9 +246,17 @@ export async function renderEngineerView() {
       }
     };
   }
+  window.scrollTo(0, prevY);
 }
 
+const RULE_KIND_LABELS = {
+  STRONG_KEYWORD: { label: "強關鍵字", cls: "badge-ok" },
+  KEYWORD: { label: "關鍵字", cls: "badge-neutral" },
+  BLACKLIST: { label: "黑名單排除", cls: "badge-danger" },
+};
+
 export async function renderRulesView() {
+  const prevY = window.scrollY;
   const root = document.getElementById("view-root");
   const data = await api("/api/engineer/rules");
   const rules = data.rules || [];
@@ -276,12 +300,14 @@ export async function renderRulesView() {
         <thead><tr><th>ID</th><th>類型</th><th>指標</th><th>詞彙</th><th>說明</th><th>狀態</th></tr></thead>
         <tbody>
           ${rules
-            .map(
-              (r) => `
+            .map((r) => {
+              const kindInfo = RULE_KIND_LABELS[r.rule_kind] || { label: r.rule_kind, cls: "badge-neutral" };
+              const metricLabel = r.metric_type === "ALL" ? "全部指標" : metricNames[r.metric_type] || r.metric_type;
+              return `
             <tr>
               <td class="mono text-xs">#${r.rule_id}</td>
-              <td class="mono text-xs">${esc(r.rule_kind)}</td>
-              <td class="text-xs">${esc(r.metric_type)}</td>
+              <td><span class="badge ${kindInfo.cls}">${esc(kindInfo.label)}</span></td>
+              <td class="text-xs">${esc(metricLabel)}</td>
               <td class="font-semibold">${esc(r.pattern)}</td>
               <td class="text-xs text-slate-500">${esc(r.description)}</td>
               <td>
@@ -290,8 +316,8 @@ export async function renderRulesView() {
                 </button>
               </td>
             </tr>
-          `
-            )
+          `;
+            })
             .join("")}
         </tbody>
       </table>

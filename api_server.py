@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import sys
 import threading
@@ -221,9 +222,11 @@ def make_handler(ctx: dict):
             self.wfile.write(body)
 
         def _send_bytes(self, code: int, data: bytes, content_type: str, filename: str) -> None:
+            safe_fn = re.sub(r"[^A-Za-z0-9._\-]", "_", filename)
             self.send_response(code)
             self.send_header("Content-Type", content_type)
-            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+            self.send_header("Content-Disposition", f'attachment; filename="{safe_fn}"')
+            self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -264,7 +267,16 @@ def make_handler(ctx: dict):
             with ctx["revoked_lock"]:
                 if token_hash in ctx["revoked_tokens"]:
                     return None
-            return _verify_token(ctx["token_secret"], token)
+            data = _verify_token(ctx["token_secret"], token)
+            if not data:
+                return None
+            uid = int(data.get("user_id") or 0)
+            if uid > 0:
+                db_user = ctx["audit_repo"].get_user_by_id(uid)
+                if not db_user or not db_user.get("is_active"):
+                    return None
+                data["role"] = db_user["role"]
+            return data
 
         def _require_permission(self, permission: str | None = None) -> dict | None:
             user = self._current_user()
@@ -335,7 +347,15 @@ def make_handler(ctx: dict):
                 return
 
             if path == "/api/auth/demo-accounts":
-                self._send_json(200, {"accounts": ctx["auth_ctrl"].get_demo_accounts()})
+                demo_enabled = os.environ.get("ESG_ENABLE_DEMO_LOGIN", "true").lower() not in ("0", "false", "no")
+                if not demo_enabled:
+                    self._send_json(200, {"accounts": []})
+                    return
+                accounts = [
+                    {k: v for k, v in acc.items() if k != "password"}
+                    for acc in ctx["auth_ctrl"].get_demo_accounts()
+                ]
+                self._send_json(200, {"accounts": accounts})
                 return
 
             if path == "/api/meta":
@@ -350,7 +370,7 @@ def make_handler(ctx: dict):
                         "default_model": cfg.gemini_model,
                         "has_sample_pdf": SAMPLE_PDF_PATH.exists(),
                         "sample_pdf_name": SAMPLE_PDF_PATH.name,
-                        "db_url": ctx["db"].display_url,
+                        "db_engine": "mysql" if ctx["db"].is_mysql else "sqlite",
                         "firebase_project_id": ctx["firebase_verifier"].project_id,
                         "quota": ctx["quota"].get_status(),
                     },
@@ -412,6 +432,8 @@ def make_handler(ctx: dict):
                 if not user:
                     return
                 scope = (qs.get("scope") or ["comparison"])[0]
+                if scope not in ("comparison", "all"):
+                    raise ValueError("scope 僅支援 comparison 或 all")
                 fmt = (qs.get("format") or ["csv"])[0].lower()
                 if fmt not in ("csv", "json"):
                     raise ValueError("匯出格式僅支援 csv 或 json")
@@ -615,8 +637,18 @@ def make_handler(ctx: dict):
                     self._send_json(404, {"error": "找不到該單據憑證"})
                     return
                 img_bytes, img_mime = preview
+                allowed_preview_mimes = (
+                    "image/png",
+                    "image/jpeg",
+                    "image/webp",
+                    "image/svg+xml; charset=utf-8",
+                    "application/pdf",
+                )
+                safe_mime = img_mime if img_mime in allowed_preview_mimes else "application/octet-stream"
                 self.send_response(200)
-                self.send_header("Content-Type", img_mime)
+                self.send_header("Content-Type", safe_mime)
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("Content-Length", str(len(img_bytes)))
                 self.end_headers()
@@ -640,12 +672,14 @@ def make_handler(ctx: dict):
             qs = parse_qs(parsed.query)
             ctype = (self.headers.get("Content-Type") or "").lower()
 
-            if path == "/api/reports/upload" and "application/pdf" in ctype:
+            base_ctype = ctype.split(";", 1)[0].strip()
+            if path == "/api/reports/upload" and base_ctype == "application/pdf":
                 self._handle_raw_pdf_upload(qs)
                 return
 
-            if path == "/api/bills/ingest" and ("image/" in ctype or "application/pdf" in ctype):
-                self._handle_raw_bill_upload(qs, ctype)
+            allowed_bill_mimes = {"image/png", "image/jpeg", "image/webp", "application/pdf"}
+            if path == "/api/bills/ingest" and base_ctype in allowed_bill_mimes:
+                self._handle_raw_bill_upload(qs, base_ctype)
                 return
 
             body = self._read_json()
@@ -653,6 +687,10 @@ def make_handler(ctx: dict):
             if path == "/api/auth/login":
                 demo_user = (body.get("demo_username") or "").strip()
                 if demo_user:
+                    demo_enabled = os.environ.get("ESG_ENABLE_DEMO_LOGIN", "true").lower() not in ("0", "false", "no")
+                    if not demo_enabled:
+                        self._send_json(403, {"error": "正式環境已停用快速測試登入"})
+                        return
                     user = ctx["auth_ctrl"].demo_login(demo_user)
                 else:
                     user = ctx["auth_ctrl"].authenticate(

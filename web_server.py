@@ -50,7 +50,7 @@ def make_web_handler(api_base_url: str, web_root: Path = WEB_ROOT):
 
         def _relay_response(self, status: int, headers, data: bytes) -> None:
             self.send_response(status)
-            for h in ("Content-Type", "Content-Disposition", "Cache-Control"):
+            for h in ("Content-Type", "Content-Disposition", "Cache-Control", "X-Content-Type-Options", "Content-Security-Policy"):
                 if val := headers.get(h):
                     self.send_header(h, val)
             self.send_header("Content-Length", str(len(data)))
@@ -61,8 +61,9 @@ def make_web_handler(api_base_url: str, web_root: Path = WEB_ROOT):
             rel = self.path.split("?", 1)[0].lstrip("/")
             if not rel or rel == "/":
                 rel = "index.html"
-            target = (web_root / rel).resolve()
-            if not str(target).startswith(str(web_root.resolve())) or not target.is_file():
+            base = web_root.resolve()
+            target = (base / rel).resolve()
+            if not target.is_relative_to(base) or not target.is_file():
                 target = web_root / "index.html"
                 rel = "index.html"
             data = target.read_bytes()

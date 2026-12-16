@@ -27,8 +27,18 @@ window.addEventListener("resize", () => {
   }, 120);
 });
 
+function fmtCompactNum(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return String(v);
+  if (n >= 1e7) return `${(n / 1e6).toFixed(0)}M`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+  if (n >= 1e4) return `${Math.round(n / 1e3)}k`;
+  return String(n);
+}
+
 export function renderCompareCharts(rows, sectors, opts = {}) {
   const logScale = Boolean(opts.logScale);
+  const isMobile = window.innerWidth < 640;
   const onCompanyClick = typeof opts.onCompanyClick === "function" ? opts.onCompanyClick : null;
 
   const scatterSeries = sectors.map((sec, idx) => ({
@@ -59,18 +69,22 @@ export function renderCompareCharts(rows, sectors, opts = {}) {
           綠電：${esc(r.renewable_energy_ratio)} ｜ 水回收：${esc(r.water_recycling_rate)}</div>`;
       },
     },
-    legend: { top: 0, textStyle: { fontSize: 11 } },
-    grid: { left: 76, right: 24, top: 40, bottom: 42 },
+    legend: { top: 0, type: isMobile ? "scroll" : "plain", textStyle: { fontSize: 11 } },
+    grid: { left: isMobile ? 16 : 24, right: isMobile ? 22 : 36, top: isMobile ? 54 : 52, bottom: 42, containLabel: true },
     xAxis: {
       type: logScale ? "log" : "value",
       name: logScale ? "總用電量 (MWh, 對數)" : "總用電量 (MWh)",
       nameLocation: "middle",
       nameGap: 26,
+      splitNumber: isMobile ? 3 : 5,
+      axisLabel: { fontSize: 10.5, color: "#64748B", formatter: fmtCompactNum, hideOverlap: true },
       splitLine: { lineStyle: { color: "#F1F5F9" } },
     },
     yAxis: {
       type: logScale ? "log" : "value",
       name: logScale ? "公噸 CO2e (對數)" : "公噸 CO2e",
+      nameTextStyle: { align: "left", fontSize: 11, padding: [0, 0, 4, 0] },
+      axisLabel: { fontSize: 10.5, color: "#64748B", formatter: fmtCompactNum },
       splitLine: { lineStyle: { color: "#F1F5F9" } },
     },
     series: scatterSeries,
@@ -89,12 +103,17 @@ export function renderCompareCharts(rows, sectors, opts = {}) {
 
   const emChart = makeChart("chart-emissions-bar", {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-    grid: { left: 150, right: 24, top: 10, bottom: 30 },
-    xAxis: { type: "value", splitLine: { lineStyle: { color: "#F1F5F9" } } },
+    grid: { left: isMobile ? 105 : 155, right: isMobile ? 26 : 34, top: 10, bottom: 30 },
+    xAxis: {
+      type: "value",
+      splitNumber: isMobile ? 3 : 4,
+      axisLabel: { fontSize: 10.5, color: "#64748B", formatter: fmtCompactNum, hideOverlap: true },
+      splitLine: { lineStyle: { color: "#F1F5F9" } },
+    },
     yAxis: {
       type: "category",
       data: topEm.map((r) => `${r.company_name} (${r.year})`),
-      axisLabel: { interval: 0, fontSize: 11, color: "#334155" },
+      axisLabel: { interval: 0, fontSize: isMobile ? 10 : 11, color: "#334155", width: isMobile ? 96 : 142, overflow: "truncate" },
     },
     series: [
       {
@@ -118,12 +137,17 @@ export function renderCompareCharts(rows, sectors, opts = {}) {
 
   const elChart = makeChart("chart-electricity-bar", {
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
-    grid: { left: 150, right: 24, top: 10, bottom: 30 },
-    xAxis: { type: "value", splitLine: { lineStyle: { color: "#F1F5F9" } } },
+    grid: { left: isMobile ? 105 : 155, right: isMobile ? 26 : 34, top: 10, bottom: 30 },
+    xAxis: {
+      type: "value",
+      splitNumber: isMobile ? 3 : 4,
+      axisLabel: { fontSize: 10.5, color: "#64748B", formatter: fmtCompactNum, hideOverlap: true },
+      splitLine: { lineStyle: { color: "#F1F5F9" } },
+    },
     yAxis: {
       type: "category",
       data: topEl.map((r) => `${r.company_name} (${r.year})`),
-      axisLabel: { interval: 0, fontSize: 11, color: "#334155" },
+      axisLabel: { interval: 0, fontSize: isMobile ? 10 : 11, color: "#334155", width: isMobile ? 96 : 142, overflow: "truncate" },
     },
     series: [
       {
@@ -145,15 +169,47 @@ export function renderCompareCharts(rows, sectors, opts = {}) {
     return vals.length ? Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1)) : 0;
   };
   makeChart("chart-sector-ratios", {
-    tooltip: { trigger: "axis" },
+    tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
     legend: { top: 0, textStyle: { fontSize: 11 } },
-    grid: { left: 48, right: 16, top: 38, bottom: 36 },
-    xAxis: { type: "category", data: secList, axisLabel: { interval: 0, fontSize: 11 } },
+    grid: { left: 46, right: 16, top: 38, bottom: isMobile ? 54 : 36 },
+    xAxis: {
+      type: "category",
+      data: secList,
+      axisLabel: { interval: 0, fontSize: isMobile ? 10 : 11, color: "#475569", margin: 10, rotate: isMobile ? 28 : 0 },
+      splitArea: {
+        show: true,
+        areaStyle: { color: ["rgba(241, 245, 249, 0.55)", "rgba(255, 255, 255, 0)"] },
+      },
+    },
     yAxis: { type: "value", max: 100, axisLabel: { formatter: "{value}%" }, splitLine: { lineStyle: { color: "#F1F5F9" } } },
     series: [
-      { name: "水回收率", type: "bar", data: secList.map((s) => secAvg(s, "water_pct")), itemStyle: { color: "#0F766E" } },
-      { name: "再生能源", type: "bar", data: secList.map((s) => secAvg(s, "renewable_pct")), itemStyle: { color: "#D97706" } },
-      { name: "廢棄物再利用", type: "bar", data: secList.map((s) => secAvg(s, "waste_pct")), itemStyle: { color: "#334155" } },
+      {
+        name: "水回收率",
+        type: "bar",
+        barGap: "12%",
+        barCategoryGap: "42%",
+        barMaxWidth: 18,
+        data: secList.map((s) => secAvg(s, "water_pct")),
+        itemStyle: { color: "#0F766E", borderRadius: [3, 3, 0, 0] },
+      },
+      {
+        name: "再生能源",
+        type: "bar",
+        barGap: "12%",
+        barCategoryGap: "42%",
+        barMaxWidth: 18,
+        data: secList.map((s) => secAvg(s, "renewable_pct")),
+        itemStyle: { color: "#D97706", borderRadius: [3, 3, 0, 0] },
+      },
+      {
+        name: "廢棄物再利用",
+        type: "bar",
+        barGap: "12%",
+        barCategoryGap: "42%",
+        barMaxWidth: 18,
+        data: secList.map((s) => secAvg(s, "waste_pct")),
+        itemStyle: { color: "#334155", borderRadius: [3, 3, 0, 0] },
+      },
     ],
   });
 
@@ -165,9 +221,15 @@ export function renderCompareCharts(rows, sectors, opts = {}) {
       trigger: "item",
       formatter: (p) => `<b>${esc(p.data.name)}</b><br/>再生能源：${p.value[0]}%<br/>廢棄物再利用：${p.value[1]}%`,
     },
-    grid: { left: 48, right: 24, top: 24, bottom: 40 },
+    grid: { left: 52, right: 28, top: 38, bottom: 42 },
     xAxis: { type: "value", name: "再生能源 (%)", nameLocation: "middle", nameGap: 24, splitLine: { lineStyle: { color: "#F1F5F9" } } },
-    yAxis: { type: "value", name: "廢棄物 (%)", scale: true, splitLine: { lineStyle: { color: "#F1F5F9" } } },
+    yAxis: {
+      type: "value",
+      name: "廢棄物 (%)",
+      nameTextStyle: { align: "left", fontSize: 11, padding: [0, 0, 4, 0] },
+      scale: true,
+      splitLine: { lineStyle: { color: "#F1F5F9" } },
+    },
     series: [
       {
         type: "scatter",
@@ -178,10 +240,10 @@ export function renderCompareCharts(rows, sectors, opts = {}) {
           silent: true,
           symbol: "none",
           lineStyle: { type: "dashed", color: "#94A3B8", width: 1 },
-          label: { fontSize: 11, color: "#64748B", formatter: "{b}: {c}%" },
+          label: { fontSize: 10.5, color: "#475569", formatter: "{b}: {c}%" },
           data: [
-            { xAxis: avgRe, name: "綠電均線" },
-            { yAxis: avgWa, name: "廢棄物均線" },
+            { xAxis: avgRe, name: "綠電均線", label: { position: "insideEndTop" } },
+            { yAxis: avgWa, name: "廢棄物均線", label: { position: "insideEndTop" } },
           ],
         },
       },

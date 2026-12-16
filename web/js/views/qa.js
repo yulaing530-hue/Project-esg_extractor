@@ -75,7 +75,7 @@ export async function renderQAView() {
     <div class="clean-card p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
       <div>
         <h1 class="text-xl font-bold text-slate-900">實證優先 AI 永續問答助理（Evidence-First Q&A）</h1>
-        <p class="text-xs text-slate-500 mt-1">所有回答皆嚴格綁定資料庫指標與報告書原文頁碼，點擊藍色引用標籤可直接檢視 PDF 螢光亮框原圖</p>
+        <p class="text-xs text-slate-500 mt-1">所有回答皆嚴格綁定資料庫指標與報告書原文頁碼，點擊青色引用標籤可直接檢視 PDF 螢光亮框原圖</p>
       </div>
       <span class="badge badge-ok">防幻覺引用鎖定</span>
     </div>

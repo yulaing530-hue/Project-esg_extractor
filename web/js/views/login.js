@@ -3,7 +3,7 @@ import { api, esc, toast } from "../api.js";
 import { disposeCharts } from "../charts.js";
 import { signInWithGooglePopup } from "../firebase_auth.js";
 
-const LOGO_IMG = `<img src="/assets/logo.png" alt="ESG 指標萃取系統 Logo" class="w-10 h-10 rounded-lg shrink-0 object-cover border border-slate-200" />`;
+const LOGO_IMG = `<img src="/assets/logo.svg?v=2" alt="ESG 指標萃取系統 Logo" class="w-10 h-10 shrink-0 object-contain" />`;
 
 const GOOGLE_G_SVG = `
   <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -45,7 +45,7 @@ export function renderLogin(onSuccess) {
         </div>
 
         <p class="text-xs text-slate-500 text-center">
-          依專案章程 A7 規範，系統僅記錄去識別化操作代碼，不保存個人隱私資料。
+          系統僅記錄去識別化操作代碼，不保存個人隱私資料。
         </p>
 
         <div id="test-mode-panel" class="hidden pt-4 border-t border-slate-200 space-y-4">
@@ -64,7 +64,7 @@ export function renderLogin(onSuccess) {
                     <span class="font-semibold text-xs text-slate-900">${esc(roleLabels[acc.role] || acc.role)}</span>
                     <span class="badge badge-ok">${esc(acc.operator_code)}</span>
                   </div>
-                  <div class="text-[11px] text-slate-500 mt-0.5 mono">${esc(acc.username)} / ${esc(acc.password)}</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5 mono">@${esc(acc.username)} · 一鍵測試登入</div>
                 </div>
                 <button type="button" class="btn-secondary text-xs py-1 px-2.5 demo-login-btn" data-username="${esc(acc.username)}">
                   以 ${esc(acc.operator_code)} 登入
@@ -93,9 +93,9 @@ export function renderLogin(onSuccess) {
     if (now - lastClickAt > 4000) logoClicks = 0;
     lastClickAt = now;
     logoClicks += 1;
-    if (logoClicks === 3 || logoClicks === 4) {
-      toast(`再點擊 ${5 - logoClicks} 次開啟測試帳號模式`, "warn");
-    } else if (logoClicks >= 5) {
+    if (logoClicks >= 5 && logoClicks < 8) {
+      toast(`再點擊 ${8 - logoClicks} 次開啟測試帳號模式`, "warn");
+    } else if (logoClicks >= 8) {
       logoClicks = 0;
       const isHidden = testPanel.classList.contains("hidden");
       testPanel.classList.toggle("hidden", !isHidden);

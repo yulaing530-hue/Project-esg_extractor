@@ -31,7 +31,7 @@ async function openBillModal(row) {
     </div>
     <div class="p-4 space-y-3">
       <div id="bdlg-img-box" class="text-xs text-slate-500">載入單據原圖／電子憑證中...</div>
-      <div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded p-3 space-y-1">
+      <div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded p-3 space-y-1 break-words overflow-hidden" style="overflow-wrap:anywhere;">
         <div><b>開立廠商：</b>${esc(row.vendor || "—")} ｜ <b>範疇：</b>${esc(row.scope_label)} ｜ <b>係數：</b>${row.emission_factor}</div>
         <div><b>辨識佐證：</b>${esc(row.raw_evidence || "無")}</div>
         <div><b>稽核說明：</b>${esc(row.audit_flags || "正常")}</div>
@@ -53,6 +53,44 @@ async function openBillModal(row) {
   } catch (err) {
     imgBox.textContent = err.message;
   }
+}
+
+function renderBillRowsHtml(items, canReview) {
+  if (!items.length) {
+    return `<tr><td colspan="11" class="text-center text-xs text-slate-500 py-6">查無符合篩選條件的單據。</td></tr>`;
+  }
+  return items
+    .map(
+      (r, idx) => `
+      <tr>
+        <td class="mono text-xs whitespace-nowrap">#${r.bill_id}</td>
+        <td class="font-semibold whitespace-nowrap">${esc(r.org_unit)}</td>
+        <td class="mono text-xs whitespace-nowrap">${esc(r.billing_period)}</td>
+        <td class="whitespace-nowrap"><span class="badge badge-neutral">${esc(r.scope_label)}</span></td>
+        <td class="mono text-xs whitespace-nowrap">${esc(r.invoice_no)}</td>
+        <td class="mono num-col whitespace-nowrap">${Number(r.usage_amount).toLocaleString()} ${esc(r.usage_unit)}</td>
+        <td class="mono num-col font-semibold text-teal-800 whitespace-nowrap">${Number(r.co2e_kg).toLocaleString()}</td>
+        <td class="mono num-col whitespace-nowrap">NT$ ${Number(r.amount_twd).toLocaleString()}</td>
+        <td class="whitespace-nowrap">${billBadge(r.audit_status)}</td>
+        <td class="text-xs text-slate-600">
+          <div>${esc(r.audit_flags || "正常")}</div>
+          ${r.reviewed_by ? `<div class="text-[11px] text-slate-500 mt-0.5">${esc(r.reviewed_by)}：${esc(r.review_note || r.review_status)}</div>` : ""}
+        </td>
+        <td>
+          <div class="flex items-center gap-1.5">
+            <button class="btn-secondary text-xs py-1 px-2 bill-preview-btn" data-idx="${idx}">憑證</button>
+            ${
+              canReview && (r.audit_status === "FLAGGED" || r.audit_status === "WARNING")
+                ? `<button class="btn-secondary text-xs py-1 px-2 text-teal-800 bill-review-btn" data-id="${r.bill_id}" data-decision="APPROVED">核准</button>
+                   <button class="btn-secondary text-xs py-1 px-2 text-rose-700 bill-review-btn" data-id="${r.bill_id}" data-decision="REJECTED">退件</button>`
+                : ""
+            }
+          </div>
+        </td>
+      </tr>
+    `
+    )
+    .join("");
 }
 
 export async function renderBillsView() {
@@ -90,22 +128,18 @@ export async function renderBillsView() {
       ${canExport ? `<button id="bills-export-btn" class="btn-primary text-xs">匯出 ISO 14064-1 盤查清冊 (CSV)</button>` : `<span class="badge badge-neutral">唯讀瀏覽模式</span>`}
     </div>
 
-    ${
-      canReview && summary.pending_review_count > 0
-        ? `<div class="clean-card p-4 mb-5 border-amber-300 bg-amber-50 flex flex-wrap items-center justify-between gap-3">
-            <div class="text-xs text-amber-800">
-              <b>待覆核異常單據提醒</b>：目前有 <b>${summary.pending_review_count}</b> 筆重複發票或用量暴衝單據待主管核准／退件。
-            </div>
-            <button id="filter-pending-btn" class="btn-secondary text-xs py-1 px-3">只看異常單據</button>
-          </div>`
-        : ""
-    }
+    <div id="bills-pending-banner" class="clean-card p-4 mb-5 border-amber-300 bg-amber-50 flex flex-wrap items-center justify-between gap-3 ${canReview && summary.pending_review_count > 0 ? "" : "hidden"}">
+      <div class="text-xs text-amber-800">
+        <b>待覆核異常單據提醒</b>：目前有 <b id="bills-pending-banner-count">${summary.pending_review_count}</b> 筆重複發票或用量暴衝單據待主管核准／退件。
+      </div>
+      <button id="filter-pending-btn" class="btn-secondary text-xs py-1 px-3">只看異常單據</button>
+    </div>
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-      <div class="clean-card p-4"><div class="text-xs text-slate-500">已登錄單據</div><div class="text-2xl font-bold mono mt-1">${summary.total_bills} 筆</div></div>
-      <div class="clean-card p-4"><div class="text-xs text-slate-500">有效碳排放當量</div><div class="text-2xl font-bold text-teal-700 mono mt-1">${Number(summary.total_co2e_kg).toLocaleString()} kg</div></div>
-      <div class="clean-card p-4"><div class="text-xs text-slate-500">有效單據總金額</div><div class="text-2xl font-bold mono mt-1">NT$ ${Number(summary.total_amount_twd).toLocaleString()}</div></div>
-      <div class="clean-card p-4"><div class="text-xs text-slate-500">待覆核／已退件</div><div class="text-2xl font-bold text-rose-700 mono mt-1">${summary.pending_review_count || 0} / ${summary.rejected_count || 0} 筆</div></div>
+      <div class="clean-card p-4"><div class="text-xs text-slate-500">已登錄單據</div><div id="bills-kpi-total" class="text-2xl font-bold mono mt-1">${summary.total_bills} 筆</div></div>
+      <div class="clean-card p-4"><div class="text-xs text-slate-500">有效碳排放當量</div><div id="bills-kpi-co2e" class="text-2xl font-bold text-teal-700 mono mt-1">${Number(summary.total_co2e_kg).toLocaleString()} kg</div></div>
+      <div class="clean-card p-4"><div class="text-xs text-slate-500">有效單據總金額</div><div id="bills-kpi-amount" class="text-2xl font-bold mono mt-1">NT$ ${Number(summary.total_amount_twd).toLocaleString()}</div></div>
+      <div class="clean-card p-4"><div class="text-xs text-slate-500">待覆核／已退件</div><div id="bills-kpi-pending" class="text-2xl font-bold text-rose-700 mono mt-1">${summary.pending_review_count || 0} / ${summary.rejected_count || 0} 筆</div></div>
     </div>
 
     ${
@@ -113,9 +147,12 @@ export async function renderBillsView() {
         ? `
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
       <form id="bill-vision-form" class="lg:col-span-5 clean-card p-5 space-y-3">
-        <div class="flex items-center justify-between">
+        <div class="flex items-center justify-between gap-2">
           <h3 class="text-sm font-bold text-slate-900">多檔單據影像 / PDF 批次辨識</h3>
-          <span class="text-[11px] text-slate-500 mono" id="queue-count-label">佇列 0 檔</span>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-slate-500 mono" id="queue-count-label">佇列 0 檔</span>
+            <button type="button" id="queue-clear-btn" class="btn-secondary text-[11px] py-0.5 px-2 text-rose-700 hidden">清空佇列</button>
+          </div>
         </div>
         <div id="bill-dropzone" class="dropzone">
           <input id="bill-file" type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" multiple class="hidden" />
@@ -183,7 +220,7 @@ export async function renderBillsView() {
       <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
           <h3 class="text-sm font-bold text-slate-900">單據碳盤查與報銷稽核明細表</h3>
-          <span class="text-xs text-slate-500 mono">共 ${items.length} 筆</span>
+          <span id="bills-count-label" class="text-xs text-slate-500 mono">共 ${items.length} 筆</span>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <select id="bill-filter-org" class="field-input text-xs py-1 px-2.5" style="width:auto">
@@ -198,6 +235,7 @@ export async function renderBillsView() {
             <option value="APPROVED" ${billFilterStatus === "APPROVED" ? "selected" : ""}>主管已核准</option>
             <option value="REJECTED" ${billFilterStatus === "REJECTED" ? "selected" : ""}>主管已退件</option>
           </select>
+          <button id="bill-filter-reset" type="button" class="btn-secondary text-xs py-1 px-2.5 ${billFilterOrg || billFilterStatus ? "" : "hidden"}">重置篩選</button>
         </div>
       </div>
       <div class="overflow-x-auto">
@@ -205,43 +243,8 @@ export async function renderBillsView() {
           <thead>
             <tr><th>ID</th><th>單位</th><th>期間</th><th>類別</th><th>發票號</th><th class="num-col">用量</th><th class="num-col">碳排(kg)</th><th class="num-col">金額</th><th>稽核結果</th><th>異常／覆核說明</th><th>操作</th></tr>
           </thead>
-          <tbody>
-            ${
-              items.length
-                ? items
-                    .map(
-                      (r, idx) => `
-              <tr>
-                <td class="mono text-xs">#${r.bill_id}</td>
-                <td class="font-semibold">${esc(r.org_unit)}</td>
-                <td class="mono text-xs">${esc(r.billing_period)}</td>
-                <td><span class="badge badge-neutral">${esc(r.scope_label)}</span></td>
-                <td class="mono text-xs">${esc(r.invoice_no)}</td>
-                <td class="mono num-col">${Number(r.usage_amount).toLocaleString()} ${esc(r.usage_unit)}</td>
-                <td class="mono num-col font-semibold text-teal-800">${Number(r.co2e_kg).toLocaleString()}</td>
-                <td class="mono num-col">NT$ ${Number(r.amount_twd).toLocaleString()}</td>
-                <td>${billBadge(r.audit_status)}</td>
-                <td class="text-xs text-slate-600">
-                  <div>${esc(r.audit_flags || "正常")}</div>
-                  ${r.reviewed_by ? `<div class="text-[11px] text-slate-500 mt-0.5">${esc(r.reviewed_by)}：${esc(r.review_note || r.review_status)}</div>` : ""}
-                </td>
-                <td>
-                  <div class="flex items-center gap-1.5">
-                    <button class="btn-secondary text-xs py-1 px-2 bill-preview-btn" data-idx="${idx}">憑證</button>
-                    ${
-                      canReview && (r.audit_status === "FLAGGED" || r.audit_status === "WARNING")
-                        ? `<button class="btn-secondary text-xs py-1 px-2 text-teal-800 bill-review-btn" data-id="${r.bill_id}" data-decision="APPROVED">核准</button>
-                           <button class="btn-secondary text-xs py-1 px-2 text-rose-700 bill-review-btn" data-id="${r.bill_id}" data-decision="REJECTED">退件</button>`
-                        : ""
-                    }
-                  </div>
-                </td>
-              </tr>
-            `
-                    )
-                    .join("")
-                : `<tr><td colspan="11" class="text-center text-xs text-slate-500 py-6">查無符合篩選條件的單據。</td></tr>`
-            }
+          <tbody id="bills-tbody">
+            ${renderBillRowsHtml(items, canReview)}
           </tbody>
         </table>
       </div>
@@ -250,7 +253,8 @@ export async function renderBillsView() {
   `;
 
   disposeCharts();
-  makeChart("chart-bill-scope", {
+  let currentItems = items;
+  const scopeChart = makeChart("chart-bill-scope", {
     tooltip: { trigger: "item", formatter: "{b}: {c} kg ({d}%)" },
     color: PALETTE,
     series: [
@@ -261,7 +265,7 @@ export async function renderBillsView() {
       },
     ],
   });
-  makeChart("chart-bill-period", {
+  const periodChart = makeChart("chart-bill-period", {
     tooltip: { trigger: "axis" },
     grid: { left: 56, right: 16, top: 20, bottom: 30 },
     xAxis: { type: "category", data: (summary.by_period || []).map((x) => x.period) },
@@ -285,54 +289,116 @@ export async function renderBillsView() {
     yAxis: { type: "category", data: orgRows.map((x) => x.org_unit), axisLabel: { fontSize: 11, color: "#334155" } },
     series: [{ type: "bar", data: orgRows.map((x) => x.co2e_kg), itemStyle: { color: "#334155", borderRadius: [0, 4, 4, 0] } }],
   });
+
+  function bindBillRowActions() {
+    document.querySelectorAll(".bill-preview-btn").forEach((btn) => {
+      btn.onclick = () => openBillModal(currentItems[Number(btn.dataset.idx)]);
+    });
+    document.querySelectorAll(".bill-review-btn").forEach((btn) => {
+      btn.onclick = async () => {
+        btn.disabled = true;
+        const decision = btn.dataset.decision;
+        try {
+          await api("/api/bills/review", {
+            method: "POST",
+            body: {
+              bill_id: Number(btn.dataset.id),
+              decision,
+              note: decision === "APPROVED" ? "主管覆核確認無誤" : "主管退件攔截報銷",
+            },
+          });
+          toast(`單據 #${btn.dataset.id} 已${decision === "APPROVED" ? "核准" : "退件"}`);
+          await refreshBillsInPlace();
+        } catch (err) {
+          toast(err.message, "error");
+          btn.disabled = false;
+        }
+      };
+    });
+  }
+
+  let filterReqSeq = 0;
+
+  async function refreshBillsInPlace() {
+    const seq = ++filterReqSeq;
+    const q = new URLSearchParams();
+    if (billFilterOrg) q.set("org_unit", billFilterOrg);
+    if (billFilterStatus) q.set("audit_status", billFilterStatus);
+    const next = await api(`/api/bills${q.toString() ? `?${q.toString()}` : ""}`, { cache: "no-store" });
+    if (seq !== filterReqSeq) return;
+    const s = next.summary || summary;
+    currentItems = next.items || [];
+
+    const orgSel = document.getElementById("bill-filter-org");
+    const statusSel = document.getElementById("bill-filter-status");
+    const resetBtn = document.getElementById("bill-filter-reset");
+    if (orgSel) orgSel.value = billFilterOrg;
+    if (statusSel) statusSel.value = billFilterStatus;
+    if (resetBtn) resetBtn.classList.toggle("hidden", !(billFilterOrg || billFilterStatus));
+
+    const banner = document.getElementById("bills-pending-banner");
+    const bannerCount = document.getElementById("bills-pending-banner-count");
+    if (banner) banner.classList.toggle("hidden", !(canReview && (s.pending_review_count || 0) > 0));
+    if (bannerCount) bannerCount.textContent = String(s.pending_review_count || 0);
+
+    document.getElementById("bills-kpi-total").textContent = `${s.total_bills} 筆`;
+    document.getElementById("bills-kpi-co2e").textContent = `${Number(s.total_co2e_kg).toLocaleString()} kg`;
+    document.getElementById("bills-kpi-amount").textContent = `NT$ ${Number(s.total_amount_twd).toLocaleString()}`;
+    document.getElementById("bills-kpi-pending").textContent = `${s.pending_review_count || 0} / ${s.rejected_count || 0} 筆`;
+    document.getElementById("bills-count-label").textContent = `共 ${currentItems.length} 筆`;
+    document.getElementById("bills-tbody").innerHTML = renderBillRowsHtml(currentItems, canReview);
+    bindBillRowActions();
+
+    if (scopeChart) {
+      scopeChart.setOption({ series: [{ data: (s.by_scope || []).map((x) => ({ name: x.scope, value: x.co2e_kg })) }] });
+    }
+    if (periodChart) {
+      periodChart.setOption({
+        xAxis: { data: (s.by_period || []).map((x) => x.period) },
+        series: [{ data: (s.by_period || []).map((x) => x.co2e_kg) }],
+      });
+    }
+    if (orgChart) {
+      const nextOrgRows = [...(s.by_org || [])].slice(0, 8).reverse();
+      orgChart.setOption({
+        yAxis: { data: nextOrgRows.map((x) => x.org_unit) },
+        series: [{ data: nextOrgRows.map((x) => x.co2e_kg) }],
+      });
+    }
+  }
+
   orgChart.on("click", (params) => {
     if (params?.name) {
       billFilterOrg = billFilterOrg === params.name ? "" : params.name;
-      renderBillsView();
+      refreshBillsInPlace();
     }
   });
 
   document.getElementById("bill-filter-org").onchange = (e) => {
-    billFilterOrg = e.target.value;
-    renderBillsView();
+    billFilterOrg = (e.target.value || "").trim();
+    refreshBillsInPlace();
   };
   document.getElementById("bill-filter-status").onchange = (e) => {
-    billFilterStatus = e.target.value;
-    renderBillsView();
+    billFilterStatus = (e.target.value || "").trim();
+    refreshBillsInPlace();
   };
+  const resetFilterBtn = document.getElementById("bill-filter-reset");
+  if (resetFilterBtn) {
+    resetFilterBtn.onclick = () => {
+      billFilterOrg = "";
+      billFilterStatus = "";
+      refreshBillsInPlace();
+    };
+  }
   const pendingBtn = document.getElementById("filter-pending-btn");
   if (pendingBtn) {
     pendingBtn.onclick = () => {
       billFilterStatus = "FLAGGED";
-      renderBillsView();
+      refreshBillsInPlace();
     };
   }
 
-  document.querySelectorAll(".bill-preview-btn").forEach((btn) => {
-    btn.onclick = () => openBillModal(items[Number(btn.dataset.idx)]);
-  });
-
-  document.querySelectorAll(".bill-review-btn").forEach((btn) => {
-    btn.onclick = async () => {
-      btn.disabled = true;
-      const decision = btn.dataset.decision;
-      try {
-        await api("/api/bills/review", {
-          method: "POST",
-          body: {
-            bill_id: Number(btn.dataset.id),
-            decision,
-            note: decision === "APPROVED" ? "主管覆核確認無誤" : "主管退件攔截報銷",
-          },
-        });
-        toast(`單據 #${btn.dataset.id} 已${decision === "APPROVED" ? "核准" : "退件"}`);
-        renderBillsView();
-      } catch (err) {
-        toast(err.message, "error");
-        btn.disabled = false;
-      }
-    };
-  });
+  bindBillRowActions();
 
   const exportBtn = document.getElementById("bills-export-btn");
   if (exportBtn) {
@@ -352,9 +418,13 @@ export async function renderBillsView() {
   const fileInput = document.getElementById("bill-file");
   const queueBox = document.getElementById("bill-queue-list");
   const queueLabel = document.getElementById("queue-count-label");
+  const clearBtn = document.getElementById("queue-clear-btn");
 
   const renderQueue = () => {
+    const isRunning = fileQueue.some((entry) => entry.state === "RUN");
     queueLabel.textContent = `佇列 ${fileQueue.length} 檔`;
+    clearBtn.classList.toggle("hidden", !fileQueue.length);
+    clearBtn.disabled = isRunning;
     if (!fileQueue.length) {
       queueBox.classList.add("hidden");
       queueBox.innerHTML = "";
@@ -368,18 +438,25 @@ export async function renderBillsView() {
         <span class="text-xs text-slate-800 truncate">${esc(entry.file.name)}</span>
         <div class="flex items-center gap-2 shrink-0">
           <span class="badge ${entry.state === "DONE" ? "badge-ok" : entry.state === "ERROR" ? "badge-danger" : "badge-neutral"}">${esc(entry.label)}</span>
-          ${entry.state === "WAIT" ? `<button type="button" class="text-xs text-slate-500 queue-rm-btn" data-idx="${i}">移除</button>` : ""}
+          <button type="button" class="btn-secondary text-xs py-0.5 px-2 text-rose-700 queue-rm-btn" data-idx="${i}" ${isRunning ? "disabled" : ""}>刪除</button>
         </div>
       </div>
     `
       )
       .join("");
-    document.querySelectorAll(".queue-rm-btn").forEach((b) => {
+    queueBox.querySelectorAll(".queue-rm-btn").forEach((b) => {
       b.onclick = () => {
+        if (fileQueue.some((entry) => entry.state === "RUN")) return;
         fileQueue.splice(Number(b.dataset.idx), 1);
         renderQueue();
       };
     });
+  };
+
+  clearBtn.onclick = () => {
+    if (fileQueue.some((entry) => entry.state === "RUN")) return;
+    fileQueue = [];
+    renderQueue();
   };
 
   const addFiles = (files) => {

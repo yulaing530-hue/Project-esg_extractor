@@ -3,6 +3,7 @@ import { api, esc, statusBadge, toast } from "../api.js";
 import { renderSupervisorCharts } from "../charts.js";
 
 export async function renderSupervisorView() {
+  const prevY = window.scrollY;
   const root = document.getElementById("view-root");
   const [dash, recData, usersData] = await Promise.all([
     api("/api/audit/summary"),
@@ -25,7 +26,7 @@ export async function renderSupervisorView() {
       </span>
     </div>
 
-    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-5">
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-5">
       <div class="clean-card p-4"><div class="text-xs text-slate-500">已收錄企業</div><div class="text-2xl font-bold mono mt-1">${dash.companies} 家</div></div>
       <div class="clean-card p-4"><div class="text-xs text-slate-500">報告書總數</div><div class="text-2xl font-bold mono mt-1">${dash.reports} 份</div></div>
       <div class="clean-card p-4"><div class="text-xs text-slate-500">待補正任務</div><div class="text-2xl font-bold mono mt-1">${dash.pending_tasks} 筆</div></div>
@@ -206,6 +207,7 @@ export async function renderSupervisorView() {
       }
     };
   });
+  window.scrollTo(0, prevY);
 }
 
 export async function renderLogsView() {
@@ -215,7 +217,7 @@ export async function renderLogsView() {
   root.innerHTML = `
     <div class="clean-card p-5 mb-5">
       <h1 class="text-xl font-bold text-slate-900">去識別化操作稽核日誌</h1>
-      <p class="text-xs text-slate-500 mt-1">依專案章程 A7 規定：僅保存去識別化操作代碼，不記錄個人隱私資訊</p>
+      <p class="text-xs text-slate-500 mt-1">僅保存去識別化操作代碼，不記錄個人隱私資訊</p>
     </div>
     <div class="clean-card overflow-hidden">
       <table class="data-table">
@@ -230,7 +232,7 @@ export async function renderLogsView() {
               <td class="mono text-xs">${esc(l.role)}</td>
               <td class="mono text-xs font-semibold">${esc(l.action)}</td>
               <td class="text-xs text-slate-600">${esc(l.detail)}</td>
-              <td class="mono text-xs text-slate-500">${esc(l.created_at)}</td>
+              <td class="mono text-xs text-slate-500 whitespace-nowrap">${esc(l.created_at)}</td>
             </tr>
           `
             )

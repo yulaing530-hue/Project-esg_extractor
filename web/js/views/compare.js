@@ -219,15 +219,15 @@ export async function renderCompareView(forceRefresh = false) {
                 .map(
                   (r, idx) => `
                 <tr class="cursor-pointer compare-row" data-idx="${idx}">
-                  <td class="font-semibold">${esc(r.company_name)}</td>
-                  <td><span class="badge badge-neutral">${esc(r.sector)}</span></td>
-                  <td class="mono num-col">${esc(r.year)}</td>
-                  <td class="mono text-xs text-slate-500">${esc(r.language)}</td>
-                  <td class="mono num-col">${esc(r.scope_1_2_emissions)}</td>
-                  <td class="mono num-col text-teal-800 font-medium">${esc(r.water_recycling_rate)}</td>
-                  <td class="mono num-col">${esc(r.renewable_energy_ratio)}</td>
-                  <td class="mono num-col">${esc(r.waste_recycling_rate)}</td>
-                  <td class="mono num-col">${esc(r.electricity_consumption)}</td>
+                  <td class="font-semibold whitespace-nowrap">${esc(r.company_name)}</td>
+                  <td class="whitespace-nowrap"><span class="badge badge-neutral">${esc(r.sector)}</span></td>
+                  <td class="mono num-col whitespace-nowrap">${esc(r.year)}</td>
+                  <td class="mono text-xs text-slate-500 whitespace-nowrap">${esc(r.language)}</td>
+                  <td class="mono num-col whitespace-nowrap">${esc(r.scope_1_2_emissions)}</td>
+                  <td class="mono num-col text-teal-800 font-medium whitespace-nowrap">${esc(r.water_recycling_rate)}</td>
+                  <td class="mono num-col whitespace-nowrap">${esc(r.renewable_energy_ratio)}</td>
+                  <td class="mono num-col whitespace-nowrap">${esc(r.waste_recycling_rate)}</td>
+                  <td class="mono num-col whitespace-nowrap">${esc(r.electricity_consumption)}</td>
                 </tr>
               `
                 )

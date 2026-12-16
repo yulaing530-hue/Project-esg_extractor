@@ -10,7 +10,13 @@ export function esc(str) {
 
 export function toast(message, type = "ok") {
   const root = document.getElementById("toast-root");
+  if (!root) return;
+  root.querySelectorAll(`[data-toast-type="${type}"]`).forEach((n) => n.remove());
+  while (root.children.length >= 2) {
+    root.firstElementChild.remove();
+  }
   const el = document.createElement("div");
+  el.dataset.toastType = type;
   const cls =
     type === "error"
       ? "bg-white border-rose-300 text-rose-800"
@@ -20,7 +26,7 @@ export function toast(message, type = "ok") {
   el.className = `px-4 py-3 rounded-lg border shadow-md text-sm font-medium ${cls}`;
   el.textContent = message;
   root.appendChild(el);
-  setTimeout(() => el.remove(), 3600);
+  setTimeout(() => el.remove(), 2600);
 }
 
 export async function api(path, opts = {}) {

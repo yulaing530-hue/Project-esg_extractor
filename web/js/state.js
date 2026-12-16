@@ -19,7 +19,7 @@ export const STATE = {
   charts: [],
 };
 
-export const PALETTE = ["#0F766E", "#14B8A6", "#334155", "#64748B", "#D97706", "#0284C7"];
+export const PALETTE = ["#0F766E", "#D97706", "#2563EB", "#E11D48", "#7C3AED", "#0284C7", "#15803D", "#64748B"];
 
 export const ICONS = {
   compare: `<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>`,

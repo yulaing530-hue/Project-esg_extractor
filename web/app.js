@@ -82,7 +82,7 @@ function mountShell() {
     <div class="min-h-screen flex flex-col lg:flex-row">
       <header class="mobile-topbar">
         <div class="flex items-center gap-2.5">
-          <img src="/assets/logo.png" alt="ESG Logo" class="w-7 h-7 rounded-md shrink-0 object-cover border border-slate-200" />
+          <img src="/assets/logo.svg?v=2" alt="ESG Logo" class="w-7 h-7 shrink-0 object-contain" />
           <span class="text-sm font-bold text-slate-900">ESG 指標萃取系統</span>
         </div>
         <button id="mobile-menu-btn" class="btn-secondary text-xs py-1 px-2.5">選單 (${esc(u.operator_code)})</button>
@@ -94,7 +94,7 @@ function mountShell() {
         <div class="space-y-6">
           <div class="flex items-center justify-between pt-1">
             <div class="flex items-center gap-2.5">
-              <img src="/assets/logo.png" alt="ESG Logo" class="w-7 h-7 rounded-md shrink-0 object-cover border border-slate-200" />
+              <img src="/assets/logo.svg?v=2" alt="ESG Logo" class="w-7 h-7 shrink-0 object-contain" />
               <span class="text-base font-bold text-slate-900">ESG 指標萃取系統</span>
             </div>
           </div>
@@ -148,7 +148,10 @@ function mountShell() {
         </div>
 
         <div class="pt-4 border-t border-slate-200 space-y-3">
-          <div class="text-xs text-slate-500 mono break-all">DB: ${esc(STATE.meta?.db_url || "")}</div>
+          <div class="text-xs text-slate-500 flex items-center gap-1.5">
+            <span class="inline-block w-2 h-2 rounded-full bg-teal-600"></span>
+            <span>資料庫引擎：${STATE.meta?.db_engine === "mysql" ? "MySQL 連線正常" : "內建 SQLite 就緒"}</span>
+          </div>
           <button id="logout-btn" class="btn-secondary w-full">登出系統</button>
         </div>
       </aside>
@@ -204,6 +207,7 @@ function mountShell() {
 
 async function renderActiveView() {
   if (!STATE.user) return;
+  window.scrollTo(0, 0);
   disposeCharts();
   const navItems = getNavItems(STATE.user.role);
   if (!navItems.some((n) => n.id === STATE.activeView)) {
@@ -233,7 +237,7 @@ async function render() {
     renderLogin(async () => {
       const navItems = getNavItems(STATE.user.role);
       STATE.activeView = navItems[0].id;
-      window.location.hash = `#${STATE.activeView}`;
+      history.replaceState(null, "", `#${STATE.activeView}`);
       await render();
     });
     return;

@@ -10,12 +10,25 @@ import io
 import json
 
 
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _sanitize_csv_cell(val):
+    if isinstance(val, str) and val and val[0] in _FORMULA_PREFIXES:
+        if val[0] == "-" and val[1:].replace(".", "", 1).replace(",", "").isdigit():
+            return val
+        return "'" + val
+    return val
+
+
 def rows_to_csv_bytes(rows: list[dict]) -> bytes:
     buf = io.StringIO()
     if rows:
-        writer = csv.DictWriter(buf, fieldnames=list(rows[0].keys()))
+        fieldnames = list(rows[0].keys())
+        writer = csv.DictWriter(buf, fieldnames=fieldnames)
         writer.writeheader()
-        writer.writerows(rows)
+        for row in rows:
+            writer.writerow({k: _sanitize_csv_cell(v) for k, v in row.items()})
     return buf.getvalue().encode("utf-8-sig")
 
 

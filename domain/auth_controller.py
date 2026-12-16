@@ -19,6 +19,8 @@ from foundation.auth_role_helper import (
     AuthRoleHelper,
 )
 
+ALLOWED_DEMO_USERNAMES = {a["username"] for a in DEFAULT_ACCOUNTS}
+
 
 class AuthController:
     def __init__(self, audit_repo: AuditAnnotationRepository) -> None:
@@ -48,7 +50,10 @@ class AuthController:
         return None
 
     def demo_login(self, username: str) -> dict | None:
-        user = self.audit_repo.get_user_by_username(username)
+        clean_name = (username or "").strip()
+        if clean_name not in ALLOWED_DEMO_USERNAMES:
+            return None
+        user = self.audit_repo.get_user_by_username(clean_name)
         if not user:
             return None
         self.audit_repo.log_operation(user["operator_code"], user["role"], "DEMO_LOGIN", "使用測試帳號快速登入")

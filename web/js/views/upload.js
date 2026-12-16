@@ -164,20 +164,35 @@ export async function renderUploadView() {
       </form>
 
       <form id="web-fallback-form" class="lg:col-span-5 clean-card p-5 space-y-3">
-        <h3 class="text-sm font-bold text-slate-900">公開網頁純文字備援（章程 A7）</h3>
+        <h3 class="text-sm font-bold text-slate-900">公開網頁純文字備援</h3>
         <p class="text-xs text-slate-500">當 PDF 加密或為掃描檔無法解析時，直接貼上企業官網永續頁純文字。</p>
         <div class="grid grid-cols-2 gap-2.5">
-          <input id="fb-company" class="field-input text-xs" placeholder="企業名稱" required />
-          <input id="fb-year" type="number" class="field-input text-xs mono" value="2024" required />
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">企業名稱</label>
+            <input id="fb-company" class="field-input text-xs" placeholder="例：台積電 TSMC" required />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">報告年度</label>
+            <input id="fb-year" type="number" class="field-input text-xs mono" value="2025" required />
+          </div>
         </div>
         <div class="grid grid-cols-2 gap-2.5">
-          <select id="fb-lang" class="field-input text-xs">
-            <option value="zh-TW">繁體中文</option>
-            <option value="en">English</option>
-          </select>
-          <input id="fb-url" class="field-input text-xs" placeholder="公開網頁 URL (https://...)" />
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">報告語系</label>
+            <select id="fb-lang" class="field-input text-xs">
+              <option value="zh-TW">繁體中文</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">公開網頁 URL</label>
+            <input id="fb-url" class="field-input text-xs" placeholder="https://..." />
+          </div>
         </div>
-        <textarea id="fb-text" rows="5" class="field-input text-xs" placeholder="貼上永續網頁純文字內容..." required></textarea>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">永續網頁純文字內容</label>
+          <textarea id="fb-text" rows="5" class="field-input text-xs" placeholder="貼上永續網頁純文字內容..." required></textarea>
+        </div>
         <button id="fb-submit-btn" type="submit" class="btn-secondary w-full">以純文字備援解析</button>
       </form>
     </div>

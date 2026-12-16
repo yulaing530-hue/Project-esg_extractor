@@ -36,7 +36,7 @@ class FileStorageDAO:
         try:
             base = Path(self.upload_dir).resolve()
             target = Path(file_path).resolve()
-            if not str(target).startswith(str(base)):
+            if not target.is_relative_to(base):
                 return None
             return target if target.is_file() else None
         except OSError:

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">ESG Extractor — TW2 Ocean-to-Mountain Ridge</title>
+  <defs>
+    <linearGradient id="tw-grad" gradientUnits="userSpaceOnUse" x1="24" y1="232" x2="232" y2="24">
+      <stop offset="0%" stop-color="#0C4A6E"/>
+      <stop offset="52%" stop-color="#0F766E"/>
+      <stop offset="100%" stop-color="#15803D"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#tw-grad)" fill-rule="evenodd" d="M 68 24 H 196 A 36 36 0 0 1 232 60 V 196 A 36 36 0 0 1 196 232 H 60 A 36 36 0 0 1 24 196 V 68 Z M 76 172 A 92 92 0 0 1 180 76 A 92 92 0 0 1 84 180 Q 112 150 134 122 Q 106 144 76 172 Z"/>
+  <path fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" d="M 48 108 V 80 L 76 52 H 108 M 208 148 V 176 L 180 204 H 148"/>
+  <circle fill="#FFFFFF" cx="48" cy="108" r="8"/>
+  <circle fill="#FFFFFF" cx="108" cy="52" r="8"/>
+  <circle fill="#FFFFFF" cx="208" cy="148" r="8"/>
+  <circle fill="#FFFFFF" cx="148" cy="204" r="8"/>
+</svg>
