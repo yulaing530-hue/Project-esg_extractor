@@ -271,20 +271,20 @@ class CarbonAuditController:
 
         dups = self.bill_repo.find_by_invoice_no(invoice_no)
         if dups:
-            flags.append(f"DUPLICATE_INVOICE: 與 #{dups[0]['bill_id']} 重複發票號碼 {invoice_no}")
+            flags.append(f"重複發票：與 #{dups[0]['bill_id']} 重複發票號碼 {invoice_no}")
             audit_status = "FLAGGED"
 
         hist_avg = self.bill_repo.get_avg_usage(org, eff_type)
         if hist_avg and hist_avg > 0 and usage_amount >= hist_avg * 2.2:
             ratio = usage_amount / hist_avg
-            flags.append(f"USAGE_SPIKE: 用量高於同單位歷史均值 {ratio:.1f}x")
+            flags.append(f"用量異常：高於同單位歷史均值 {ratio:.1f} 倍")
             if audit_status == "OK":
                 audit_status = "WARNING"
 
         if eff_type == "electricity" and amount_twd > 0 and usage_amount > 0:
             unit_price = amount_twd / usage_amount
             if unit_price > 15.0 or unit_price < 1.2:
-                flags.append(f"AMOUNT_MISMATCH: 平均每度電費 NT$ {unit_price:.2f} 異常")
+                flags.append(f"金額異常：平均每度電費 NT$ {unit_price:.2f} 異常")
                 if audit_status == "OK":
                     audit_status = "WARNING"
 

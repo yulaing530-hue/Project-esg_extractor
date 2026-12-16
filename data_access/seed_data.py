@@ -276,11 +276,11 @@ DEMO_BILLS: list[dict] = [
     {"org": "淡江資管智慧製造實驗室", "type": "electricity", "vendor": "台灣電力公司", "inv": "AB-84920133", "acc": "05-12-3456-78-9", "period": "2026-09", "usage": 1940.0, "twd": 7250.0},
     {"org": "淡江資管智慧製造實驗室", "type": "electricity", "vendor": "台灣電力公司", "inv": "AB-84920134", "acc": "05-12-3456-78-9", "period": "2026-10", "usage": 2080.0, "twd": 7800.0},
     # 故意重複發票號碼 AB-84920134 展示報銷重複稽核
-    {"org": "淡江資管智慧製造實驗室", "type": "electricity", "vendor": "台灣電力公司", "inv": "AB-84920134", "acc": "05-12-3456-78-9", "period": "2026-10", "usage": 2080.0, "twd": 7800.0, "flags": "DUPLICATE_INVOICE: 與 #4 重複發票號碼 AB-84920134", "status": "FLAGGED"},
+    {"org": "淡江資管智慧製造實驗室", "type": "electricity", "vendor": "台灣電力公司", "inv": "AB-84920134", "acc": "05-12-3456-78-9", "period": "2026-10", "usage": 2080.0, "twd": 7800.0, "flags": "重複發票：與 #4 重複發票號碼 AB-84920134", "status": "FLAGGED"},
     {"org": "晶圓封裝協力廠 A 棟", "type": "electricity", "vendor": "台灣電力公司", "inv": "CD-33104811", "acc": "07-88-1122-33-0", "period": "2026-08", "usage": 48200.0, "twd": 182400.0},
     {"org": "晶圓封裝協力廠 A 棟", "type": "electricity", "vendor": "台灣電力公司", "inv": "CD-33104812", "acc": "07-88-1122-33-0", "period": "2026-09", "usage": 49500.0, "twd": 187500.0},
     # 異常度數暴衝
-    {"org": "晶圓封裝協力廠 A 棟", "type": "electricity", "vendor": "台灣電力公司", "inv": "CD-33104813", "acc": "07-88-1122-33-0", "period": "2026-10", "usage": 146000.0, "twd": 554800.0, "flags": "USAGE_SPIKE: 用量高於同單位歷史均值 2.9x", "status": "WARNING"},
+    {"org": "晶圓封裝協力廠 A 棟", "type": "electricity", "vendor": "台灣電力公司", "inv": "CD-33104813", "acc": "07-88-1122-33-0", "period": "2026-10", "usage": 146000.0, "twd": 554800.0, "flags": "用量異常：高於同單位歷史均值 2.9 倍", "status": "WARNING"},
     {"org": "晶圓封裝協力廠 A 棟", "type": "water", "vendor": "台灣自來水公司", "inv": "WT-55201901", "acc": "11-049281-2", "period": "2026-09", "usage": 1240.0, "twd": 15200.0},
     {"org": "無塵室工程研發中心", "type": "fuel", "vendor": "台灣中油", "inv": "OL-77410293", "acc": "ABC-8899", "period": "2026-09", "usage": 185.0, "twd": 5550.0},
     {"org": "無塵室工程研發中心", "type": "travel_hsr", "vendor": "台灣高鐵", "inv": "HR-99012341", "acc": "南港-左營", "period": "2026-10", "usage": 345.0, "twd": 1530.0},

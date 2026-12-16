@@ -10,6 +10,24 @@ function hasPerm(perm) {
   return (STATE.user?.permissions || []).includes(perm);
 }
 
+function formatAuditFlags(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return "正常";
+  return text
+    .replace(/DUPLICATE_INVOICE\s*[:：]\s*/g, "重複發票：")
+    .replace(/USAGE_SPIKE\s*[:：]\s*/g, "用量異常：")
+    .replace(/AMOUNT_MISMATCH\s*[:：]\s*/g, "金額異常：")
+    .replace(/用量異常：用量高於/g, "用量異常：高於")
+    .replace(/(\d+(?:\.\d+)?)x\b/g, "$1 倍");
+}
+
+function reviewStatusLabel(status) {
+  if (status === "APPROVED") return "已核准";
+  if (status === "REJECTED") return "已退件";
+  if (status === "PENDING") return "待覆核";
+  return status || "正常";
+}
+
 function billBadge(status) {
   if (status === "FLAGGED") return `<span class="badge badge-danger">重複／違規攔截</span>`;
   if (status === "WARNING") return `<span class="badge badge-warn">用量異常警示</span>`;
@@ -34,8 +52,8 @@ async function openBillModal(row) {
       <div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded p-3 space-y-1 break-words overflow-hidden" style="overflow-wrap:anywhere;">
         <div><b>開立廠商：</b>${esc(row.vendor || "—")} ｜ <b>範疇：</b>${esc(row.scope_label)} ｜ <b>係數：</b>${row.emission_factor}</div>
         <div><b>辨識佐證：</b>${esc(row.raw_evidence || "無")}</div>
-        <div><b>稽核說明：</b>${esc(row.audit_flags || "正常")}</div>
-        ${row.reviewed_by ? `<div><b>主管覆核：</b>${esc(row.reviewed_by)}（${esc(row.review_status)}）${row.review_note ? `— ${esc(row.review_note)}` : ""}</div>` : ""}
+        <div><b>稽核說明：</b>${esc(formatAuditFlags(row.audit_flags))}</div>
+        ${row.reviewed_by ? `<div><b>主管覆核：</b>${esc(row.reviewed_by)}（${esc(reviewStatusLabel(row.review_status))}）${row.review_note ? `— ${esc(row.review_note)}` : ""}</div>` : ""}
       </div>
     </div>
   `;
@@ -73,8 +91,8 @@ function renderBillRowsHtml(items, canReview) {
         <td class="mono num-col whitespace-nowrap">NT$ ${Number(r.amount_twd).toLocaleString()}</td>
         <td class="whitespace-nowrap">${billBadge(r.audit_status)}</td>
         <td class="text-xs text-slate-600">
-          <div>${esc(r.audit_flags || "正常")}</div>
-          ${r.reviewed_by ? `<div class="text-[11px] text-slate-500 mt-0.5">${esc(r.reviewed_by)}：${esc(r.review_note || r.review_status)}</div>` : ""}
+          <div>${esc(formatAuditFlags(r.audit_flags))}</div>
+          ${r.reviewed_by ? `<div class="text-[11px] text-slate-500 mt-0.5">${esc(r.reviewed_by)}：${esc(r.review_note || reviewStatusLabel(r.review_status))}</div>` : ""}
         </td>
         <td>
           <div class="flex items-center gap-1.5">

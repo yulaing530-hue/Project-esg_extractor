@@ -163,7 +163,7 @@ class TestVisualGroundingVisionAndBills(unittest.TestCase):
             manual_data={"invoice_no": "AB-84920134", "usage_amount": 1000, "amount_twd": 3800},
         )
         self.assertEqual(dup["audit_status"], "FLAGGED")
-        self.assertIn("DUPLICATE_INVOICE", dup["audit_flags"])
+        self.assertIn("重複發票", dup["audit_flags"])
 
         csv_bytes = self.carbon_ctrl.export_iso14064_csv("STU-01", "student")
         self.assertTrue(csv_bytes.startswith(b"\xef\xbb\xbf"))
