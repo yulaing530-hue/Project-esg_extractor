@@ -131,12 +131,17 @@ function mountShell() {
                   <div class="text-xs font-semibold text-slate-700">模型與金鑰設定</div>
                   ${
                     STATE.meta?.has_env_api_key
-                      ? `<div class="text-xs text-teal-700 bg-teal-50 border border-teal-200 rounded px-3 py-2">已由環境變數載入 API Key</div>`
-                      : `<div>
-                          <label class="block text-xs text-slate-500 mb-1">Gemini API Key (Session)</label>
-                          <input id="sidebar-apikey" type="password" class="field-input text-xs" value="${esc(STATE.apiKeySession)}" placeholder="AIza..." />
-                         </div>`
+                      ? `<div class="text-xs text-teal-700 bg-teal-50 border border-teal-200 rounded px-3 py-2">已由環境變數載入預設 API Key</div>`
+                      : ""
                   }
+                  <div>
+                    <label class="block text-xs text-slate-500 mb-1">${
+                      STATE.meta?.has_env_api_key ? "備用 Gemini API Key（選填覆寫）" : "Gemini API Key (Session)"
+                    }</label>
+                    <input id="sidebar-apikey" type="password" class="field-input text-xs" value="${esc(STATE.apiKeySession)}" placeholder="${
+                      STATE.meta?.has_env_api_key ? "留空則使用系統預設 Key" : "AIza..."
+                    }" />
+                  </div>
                   <div>
                     <label class="block text-xs text-slate-500 mb-1">模型名稱</label>
                     <input id="sidebar-model" class="field-input text-xs mono" value="${esc(STATE.modelSession)}" />
@@ -183,14 +188,14 @@ function mountShell() {
 
   const apiKeyEl = document.getElementById("sidebar-apikey");
   if (apiKeyEl) {
-    apiKeyEl.onchange = () => {
+    apiKeyEl.oninput = () => {
       STATE.apiKeySession = apiKeyEl.value.trim();
       sessionStorage.setItem("esg_api_key", STATE.apiKeySession);
     };
   }
   const modelEl = document.getElementById("sidebar-model");
   if (modelEl) {
-    modelEl.onchange = () => {
+    modelEl.oninput = () => {
       STATE.modelSession = modelEl.value.trim();
       sessionStorage.setItem("esg_model", STATE.modelSession);
     };
