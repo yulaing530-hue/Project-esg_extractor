@@ -1,7 +1,9 @@
 import { STATE } from "../state.js";
 import { api, esc, statusBadge, toast } from "../api.js";
 
-const MAX_PDF_BYTES = 30 * 1024 * 1024;
+const MAX_PDF_BYTES = 50 * 1024 * 1024;
+const CHUNK_THRESHOLD_BYTES = 20 * 1024 * 1024;
+const CHUNK_SIZE_BYTES = 4 * 1024 * 1024;
 
 function notifyQuotaUpdated() {
   window.dispatchEvent(new CustomEvent("esg:quota-updated"));
@@ -109,7 +111,7 @@ export async function renderUploadView() {
           <div id="pdf-dropzone" class="dropzone">
             <input id="pdf-file" type="file" accept=".pdf" class="hidden" />
             <div id="dropzone-label" class="text-xs text-slate-600">
-              拖放 PDF 檔案至此處，或 <span class="text-teal-700 font-semibold">點擊選擇檔案</span>（上限 30 MB）
+              拖放 PDF 檔案至此處，或 <span class="text-teal-700 font-semibold">點擊選擇檔案</span>（上限 50 MB）
             </div>
           </div>
         </div>
@@ -201,7 +203,7 @@ export async function renderUploadView() {
       return;
     }
     if (file.size > MAX_PDF_BYTES) {
-      toast(`檔案大小 ${(file.size / (1024 * 1024)).toFixed(1)} MB 超過 30 MB 上限`, "error");
+      toast(`檔案大小 ${(file.size / (1024 * 1024)).toFixed(1)} MB 超過 50 MB 上限`, "error");
       return;
     }
     droppedFile = file;
@@ -268,6 +270,53 @@ export async function renderUploadView() {
             model: STATE.modelSession,
           },
         });
+      } else if (activeFile.size > CHUNK_THRESHOLD_BYTES) {
+        const uploadId = `up_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+        const totalChunks = Math.ceil(activeFile.size / CHUNK_SIZE_BYTES);
+        const box = document.getElementById("ingest-result-box");
+        for (let idx = 0; idx < totalChunks; idx += 1) {
+          const start = idx * CHUNK_SIZE_BYTES;
+          const end = Math.min(activeFile.size, start + CHUNK_SIZE_BYTES);
+          const pct = Math.round(((idx + 1) / totalChunks) * 100);
+          if (box) {
+            box.innerHTML = `
+              <div class="clean-card p-5 space-y-3">
+                <div class="flex items-center justify-between text-xs text-slate-700 font-semibold">
+                  <span>正在分片上傳大型報告書（第 ${idx + 1} / ${totalChunks} 片）...</span>
+                  <span class="mono">${pct}%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div class="h-2 bg-teal-700 rounded-full" style="width:${pct}%"></div>
+                </div>
+              </div>
+            `;
+          }
+          const cqs = new URLSearchParams({
+            upload_id: uploadId,
+            chunk_index: String(idx),
+            total_chunks: String(totalChunks),
+          });
+          await api(`/api/reports/upload-chunk?${cqs.toString()}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/octet-stream" },
+            body: activeFile.slice(start, end),
+          });
+        }
+        res = await api("/api/reports/upload-complete?async=true", {
+          method: "POST",
+          body: {
+            upload_id: uploadId,
+            filename: activeFile.name,
+            company,
+            year,
+            language,
+            force,
+            vision_fallback: visionFallback,
+            async: true,
+            api_key: STATE.apiKeySession,
+            model: STATE.modelSession,
+          },
+        });
       } else {
         const qs = new URLSearchParams({
           company,
@@ -289,6 +338,53 @@ export async function renderUploadView() {
       }
       if (res.job_id) {
         await pollJob(res.job_id);
+      } else if (activeFile.size > CHUNK_THRESHOLD_BYTES) {
+        const uploadId = `up_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+        const totalChunks = Math.ceil(activeFile.size / CHUNK_SIZE_BYTES);
+        const box = document.getElementById("ingest-result-box");
+        for (let idx = 0; idx < totalChunks; idx += 1) {
+          const start = idx * CHUNK_SIZE_BYTES;
+          const end = Math.min(activeFile.size, start + CHUNK_SIZE_BYTES);
+          const pct = Math.round(((idx + 1) / totalChunks) * 100);
+          if (box) {
+            box.innerHTML = `
+              <div class="clean-card p-5 space-y-3">
+                <div class="flex items-center justify-between text-xs text-slate-700 font-semibold">
+                  <span>正在分片上傳大型報告書（第 ${idx + 1} / ${totalChunks} 片）...</span>
+                  <span class="mono">${pct}%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div class="h-2 bg-teal-700 rounded-full" style="width:${pct}%"></div>
+                </div>
+              </div>
+            `;
+          }
+          const cqs = new URLSearchParams({
+            upload_id: uploadId,
+            chunk_index: String(idx),
+            total_chunks: String(totalChunks),
+          });
+          await api(`/api/reports/upload-chunk?${cqs.toString()}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/octet-stream" },
+            body: activeFile.slice(start, end),
+          });
+        }
+        res = await api("/api/reports/upload-complete?async=true", {
+          method: "POST",
+          body: {
+            upload_id: uploadId,
+            filename: activeFile.name,
+            company,
+            year,
+            language,
+            force,
+            vision_fallback: visionFallback,
+            async: true,
+            api_key: STATE.apiKeySession,
+            model: STATE.modelSession,
+          },
+        });
       } else {
         STATE.lastIngest = res;
         if (res.quota) {
@@ -325,6 +421,53 @@ export async function renderUploadView() {
       });
       if (res.job_id) {
         await pollJob(res.job_id);
+      } else if (activeFile.size > CHUNK_THRESHOLD_BYTES) {
+        const uploadId = `up_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+        const totalChunks = Math.ceil(activeFile.size / CHUNK_SIZE_BYTES);
+        const box = document.getElementById("ingest-result-box");
+        for (let idx = 0; idx < totalChunks; idx += 1) {
+          const start = idx * CHUNK_SIZE_BYTES;
+          const end = Math.min(activeFile.size, start + CHUNK_SIZE_BYTES);
+          const pct = Math.round(((idx + 1) / totalChunks) * 100);
+          if (box) {
+            box.innerHTML = `
+              <div class="clean-card p-5 space-y-3">
+                <div class="flex items-center justify-between text-xs text-slate-700 font-semibold">
+                  <span>正在分片上傳大型報告書（第 ${idx + 1} / ${totalChunks} 片）...</span>
+                  <span class="mono">${pct}%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div class="h-2 bg-teal-700 rounded-full" style="width:${pct}%"></div>
+                </div>
+              </div>
+            `;
+          }
+          const cqs = new URLSearchParams({
+            upload_id: uploadId,
+            chunk_index: String(idx),
+            total_chunks: String(totalChunks),
+          });
+          await api(`/api/reports/upload-chunk?${cqs.toString()}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/octet-stream" },
+            body: activeFile.slice(start, end),
+          });
+        }
+        res = await api("/api/reports/upload-complete?async=true", {
+          method: "POST",
+          body: {
+            upload_id: uploadId,
+            filename: activeFile.name,
+            company,
+            year,
+            language,
+            force,
+            vision_fallback: visionFallback,
+            async: true,
+            api_key: STATE.apiKeySession,
+            model: STATE.modelSession,
+          },
+        });
       } else {
         STATE.lastIngest = res;
         if (res.quota) {

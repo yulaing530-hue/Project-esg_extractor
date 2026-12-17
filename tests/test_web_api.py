@@ -359,6 +359,83 @@ class TestWebAPIAndProxy(unittest.TestCase):
         st, _ = self._req("/api/auth/firebase", "POST", {"id_token": "valid-google-token"})
         self.assertEqual(st, 403)
 
+    def test_chunked_pdf_upload_flow_and_size_guard(self):
+        self.assertEqual(MAX_BODY_BYTES, 50 * 1024 * 1024)
+        _, stu_login = self._req("/api/auth/login", "POST", {"demo_username": "student"})
+        stu_token = stu_login["token"]
+        _, res_login = self._req("/api/auth/login", "POST", {"demo_username": "researcher"})
+        res_token = res_login["token"]
+
+        # 啟用模擬模式以在無金鑰下測完整分片合併與非同步任務
+        st, _ = self._req("/api/quota/simulate", "POST", {"enabled": True}, token=stu_token)
+        self.assertEqual(st, 200)
+
+        # 非法 upload_id 應回 400
+        st, _ = self._req(
+            "/api/reports/upload-chunk?upload_id=../bad&chunk_index=0&total_chunks=2",
+            "POST",
+            body=b"abc",
+            token=stu_token,
+            headers={"Content-Type": "application/octet-stream"},
+        )
+        self.assertEqual(st, 400)
+
+        # 切兩片上傳並驗證跨使用者 403 與 50 MB 上限保護
+        upload_id = "chunk_test_001"
+        st, c0 = self._req(
+            f"/api/reports/upload-chunk?upload_id={upload_id}&chunk_index=0&total_chunks=2",
+            "POST",
+            body=b"%PDF-1.4\n%",
+            token=stu_token,
+            headers={"Content-Type": "application/octet-stream"},
+        )
+        self.assertEqual(st, 200)
+        self.assertEqual(c0["chunk_index"], 0)
+
+        # 另一位使用者不可劫持同一 upload_id
+        st, _ = self._req(
+            f"/api/reports/upload-chunk?upload_id={upload_id}&chunk_index=1&total_chunks=2",
+            "POST",
+            body=b"corrupt",
+            token=res_token,
+            headers={"Content-Type": "application/octet-stream"},
+        )
+        self.assertEqual(st, 403)
+
+        st, c1 = self._req(
+            f"/api/reports/upload-chunk?upload_id={upload_id}&chunk_index=1&total_chunks=2",
+            "POST",
+            body=b"corrupt-pdf-body",
+            token=stu_token,
+            headers={"Content-Type": "application/octet-stream"},
+        )
+        self.assertEqual(st, 200)
+
+        st, job = self._req(
+            "/api/reports/upload-complete?async=true",
+            "POST",
+            {
+                "upload_id": upload_id,
+                "filename": "chunked_50mb_test.pdf",
+                "company": "測試企業",
+                "year": 2025,
+                "async": True,
+            },
+            token=stu_token,
+        )
+        self.assertEqual(st, 202)
+        self.assertIn("job_id", job)
+
+        for _ in range(30):
+            st, polled = self._req(f"/api/jobs/{job['job_id']}", token=stu_token)
+            self.assertEqual(st, 200)
+            if polled["status"] == "DONE":
+                self.assertEqual(polled["result"]["status"], "ERROR")
+                break
+            time.sleep(0.05)
+        else:
+            self.fail("分片合併任務未在時限內結束")
+
 
 if __name__ == "__main__":
     unittest.main()

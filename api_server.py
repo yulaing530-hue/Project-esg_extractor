@@ -59,7 +59,9 @@ from foundation import (
 
 ROOT_DIR = Path(__file__).resolve().parent
 SAMPLE_PDF_PATH = ROOT_DIR / "2025_TSMC_ESGReport.pdf"
-MAX_BODY_BYTES = int(os.environ.get("ESG_MAX_UPLOAD_MB", "30")) * 1024 * 1024
+MAX_BODY_BYTES = int(os.environ.get("ESG_MAX_UPLOAD_MB", "50")) * 1024 * 1024
+MAX_CHUNK_BYTES = 8 * 1024 * 1024
+CHUNK_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 
 class _PayloadTooLarge(Exception):
@@ -163,6 +165,8 @@ def create_app_context(db_url: str | None = None, upload_dir: str | None = None)
         "token_secret": _load_or_create_secret(),
         "revoked_tokens": set(),
         "revoked_lock": threading.Lock(),
+        "chunk_uploads": {},
+        "chunk_lock": threading.Lock(),
         "jobs": JobManager(),
         "report_repo": report_repo,
         "indicator_repo": indicator_repo,
@@ -231,10 +235,11 @@ def make_handler(ctx: dict):
             self.end_headers()
             self.wfile.write(data)
 
-        def _read_raw_body(self) -> bytes:
+        def _read_raw_body(self, max_bytes: int | None = None) -> bytes:
+            limit = MAX_BODY_BYTES if max_bytes is None else max_bytes
             length = _parse_int(self.headers.get("Content-Length", "0"), 0, "Content-Length")
-            if length > MAX_BODY_BYTES:
-                raise _PayloadTooLarge(f"上傳檔案超過大小上限 ({MAX_BODY_BYTES // (1024 * 1024)} MB)")
+            if length > limit:
+                raise _PayloadTooLarge(f"上傳檔案超過大小上限 ({limit // (1024 * 1024)} MB)")
             if length <= 0:
                 return b""
             return self.rfile.read(length)
@@ -677,6 +682,10 @@ def make_handler(ctx: dict):
                 self._handle_raw_pdf_upload(qs)
                 return
 
+            if path == "/api/reports/upload-chunk" and base_ctype in ("application/octet-stream", "application/pdf"):
+                self._handle_chunk_upload(qs)
+                return
+
             allowed_bill_mimes = {"image/png", "image/jpeg", "image/webp", "application/pdf"}
             if path == "/api/bills/ingest" and base_ctype in allowed_bill_mimes:
                 self._handle_raw_bill_upload(qs, base_ctype)
@@ -801,6 +810,47 @@ def make_handler(ctx: dict):
                         raise ValueError("PDF 編碼格式無效") from exc
                     filename = body.get("filename") or "report.pdf"
 
+                company = (body.get("company") or "").strip()
+                year = _parse_int(body.get("year"), 0, "報告年度")
+                language = body.get("language") or "zh-TW"
+                force = bool(body.get("force"))
+                vision_fallback = bool(body.get("vision_fallback")) or (qs.get("vision_fallback") or [""])[0].lower() == "true"
+                is_async = bool(body.get("async")) or (qs.get("async") or [""])[0].lower() == "true"
+                ctrl, api_key = self._build_extractor(body.get("api_key") or "", body.get("model") or "")
+                self._dispatch_pdf_ingest(
+                    ctrl, api_key, data, filename, company, year, language, user["operator_code"], force, is_async, vision_fallback
+                )
+                return
+
+            if path == "/api/reports/upload-complete":
+                user = self._require_permission("ESG-02")
+                if not user:
+                    return
+                upload_id = (body.get("upload_id") or "").strip()
+                if not CHUNK_ID_RE.match(upload_id):
+                    raise ValueError("upload_id 格式無效")
+                with ctx["chunk_lock"]:
+                    meta = ctx["chunk_uploads"].get(upload_id)
+                    if not meta:
+                        raise ValueError("找不到分片上傳紀錄或已逾時，請重新上傳")
+                    if meta["owner"] != user["operator_code"]:
+                        self._send_json(403, {"error": "無權限操作此分片上傳任務"})
+                        return
+                    if meta["received_chunks"] != meta["total_chunks"]:
+                        raise ValueError(
+                            f"分片尚未上傳完整（{meta['received_chunks']}/{meta['total_chunks']}）"
+                        )
+                    part_path = Path(meta["path"])
+                    ctx["chunk_uploads"].pop(upload_id, None)
+                try:
+                    data = part_path.read_bytes()
+                finally:
+                    part_path.unlink(missing_ok=True)
+                if not data:
+                    raise ValueError("合併後的 PDF 檔案內容不可為空")
+                if len(data) > MAX_BODY_BYTES:
+                    raise _PayloadTooLarge(f"上傳檔案超過大小上限 ({MAX_BODY_BYTES // (1024 * 1024)} MB)")
+                filename = (body.get("filename") or "report.pdf").strip() or "report.pdf"
                 company = (body.get("company") or "").strip()
                 year = _parse_int(body.get("year"), 0, "報告年度")
                 language = body.get("language") or "zh-TW"
@@ -1042,6 +1092,80 @@ def make_handler(ctx: dict):
             )
             res["quota"] = ctx["quota"].get_status()
             self._send_json(200, res)
+
+        def _cleanup_expired_chunks_locked(self) -> None:
+            now = time.time()
+            expired = [uid for uid, info in ctx["chunk_uploads"].items() if now - info["updated_at"] > 1800]
+            for uid in expired:
+                info = ctx["chunk_uploads"].pop(uid, None)
+                if info:
+                    Path(info["path"]).unlink(missing_ok=True)
+
+        def _handle_chunk_upload(self, qs: dict[str, list[str]]) -> None:
+            user = self._require_permission("ESG-02")
+            if not user:
+                return
+            upload_id = (qs.get("upload_id") or [""])[0].strip()
+            if not CHUNK_ID_RE.match(upload_id):
+                raise ValueError("upload_id 格式無效")
+            chunk_index = _parse_int((qs.get("chunk_index") or ["-1"])[0], -1, "chunk_index")
+            total_chunks = _parse_int((qs.get("total_chunks") or ["0"])[0], 0, "total_chunks")
+            if total_chunks < 1 or total_chunks > 32:
+                raise ValueError("total_chunks 必須介於 1 至 32")
+            if chunk_index < 0 or chunk_index >= total_chunks:
+                raise ValueError("chunk_index 超出範圍")
+            chunk = self._read_raw_body(max_bytes=MAX_CHUNK_BYTES)
+            if not chunk:
+                raise ValueError("分片內容不可為空")
+
+            base_dir = (Path(ctx["file_dao"].upload_dir).resolve() / "_chunks")
+            base_dir.mkdir(parents=True, exist_ok=True)
+            part_path = (base_dir / f"{upload_id}.part").resolve()
+            if not part_path.is_relative_to(base_dir):
+                raise ValueError("無效的分片路徑")
+
+            with ctx["chunk_lock"]:
+                self._cleanup_expired_chunks_locked()
+                meta = ctx["chunk_uploads"].get(upload_id)
+                if meta is None:
+                    if chunk_index != 0:
+                        raise ValueError("分片上傳必須從第 0 片開始")
+                    if len(ctx["chunk_uploads"]) >= 10:
+                        raise ValueError("目前同時上傳任務過多，請稍後再試")
+                    if len(chunk) > MAX_BODY_BYTES:
+                        raise _PayloadTooLarge(f"上傳檔案超過大小上限 ({MAX_BODY_BYTES // (1024 * 1024)} MB)")
+                    part_path.write_bytes(chunk)
+                    ctx["chunk_uploads"][upload_id] = {
+                        "owner": user["operator_code"],
+                        "path": str(part_path),
+                        "total_chunks": total_chunks,
+                        "received_chunks": 1,
+                        "bytes_written": len(chunk),
+                        "updated_at": time.time(),
+                    }
+                    bytes_written = len(chunk)
+                else:
+                    if meta["owner"] != user["operator_code"]:
+                        self._send_json(403, {"error": "無權限寫入此分片上傳任務"})
+                        return
+                    if meta["total_chunks"] != total_chunks or chunk_index != meta["received_chunks"]:
+                        raise ValueError(f"分片順序不符，預期第 {meta['received_chunks']} 片")
+                    new_total = meta["bytes_written"] + len(chunk)
+                    if new_total > MAX_BODY_BYTES:
+                        ctx["chunk_uploads"].pop(upload_id, None)
+                        part_path.unlink(missing_ok=True)
+                        raise _PayloadTooLarge(f"上傳檔案超過大小上限 ({MAX_BODY_BYTES // (1024 * 1024)} MB)")
+                    with open(part_path, "ab") as f:
+                        f.write(chunk)
+                    meta["received_chunks"] += 1
+                    meta["bytes_written"] = new_total
+                    meta["updated_at"] = time.time()
+                    bytes_written = new_total
+
+            self._send_json(
+                200,
+                {"ok": True, "upload_id": upload_id, "chunk_index": chunk_index, "bytes_written": bytes_written},
+            )
 
         def _handle_raw_pdf_upload(self, qs: dict[str, list[str]]) -> None:
             user = self._require_permission("ESG-02")

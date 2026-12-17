@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 WEB_ROOT = Path(__file__).resolve().parent / "web"
-MAX_BODY_BYTES = int(os.environ.get("ESG_MAX_UPLOAD_MB", "30")) * 1024 * 1024
+MAX_BODY_BYTES = int(os.environ.get("ESG_MAX_UPLOAD_MB", "50")) * 1024 * 1024
 
 
 def make_web_handler(api_base_url: str, web_root: Path = WEB_ROOT):
