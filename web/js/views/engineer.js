@@ -81,7 +81,7 @@ export async function renderEngineerView() {
       sug
         ? `<div class="clean-card p-4 mb-5 border-teal-300 bg-teal-50 flex flex-wrap items-center justify-between gap-3">
             <div class="text-xs text-teal-900">
-              <b>規則優化建議</b>：建議新增 <span class="mono font-bold">${esc(sug.rule_kind)}</span> 詞彙「<b>${esc(sug.pattern)}</b>」至萃取規則（${esc(sug.description)}）
+              <b>規則優化建議</b>：建議新增 <span class="mono font-bold">${esc(RULE_KIND_LABELS[sug.rule_kind]?.label || sug.rule_kind)}</span> 詞彙「<b>${esc(sug.pattern)}</b>」至萃取規則（${esc(sug.description)}）
             </div>
             <div class="flex items-center gap-2">
               <button id="accept-suggested-rule" class="btn-primary text-xs py-1 px-3">加入規則</button>
@@ -117,53 +117,7 @@ export async function renderEngineerView() {
             .join("")}
         </div>
 
-        <div class="lg:col-span-7 space-y-5">
-          <form id="eng-fix-form" class="clean-card p-5 space-y-4">
-            <div class="flex items-center justify-between border-b border-slate-200 pb-3">
-              <div>
-                <div class="text-sm font-bold text-slate-900">#${cur.metric_id} · ${esc(cur.company_name)} · ${esc(metricNames[cur.metric_type])}</div>
-                <div class="text-xs text-amber-700 mt-1">${esc(cur.review_reason || "人工覆核")}</div>
-              </div>
-              ${statusBadge(cur.status)}
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">補正後數值（含單位）</label>
-                <input id="fix-value" class="field-input mono" value="${cur.value === "無" ? "" : esc(cur.value)}" required />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-700 mb-1">來源頁碼</label>
-                <input id="fix-page" type="number" class="field-input mono" value="${cur.page_num || 1}" min="1" />
-              </div>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">原文佐證</label>
-              <textarea id="fix-evidence" rows="3" class="field-input text-xs">${esc(cur.evidence || "")}</textarea>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">補正說明</label>
-              <input id="fix-note" class="field-input text-xs" value="表格跨欄 / 斷字，人工確認" />
-            </div>
-            <button id="eng-fix-submit" type="submit" class="btn-primary">寫入補正並結案任務</button>
-          </form>
-
-          <div class="clean-card p-5 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="text-sm font-bold text-slate-900">PDF 來源頁溯源</span>
-                <button id="tab-preview-image" type="button" class="chip-pill text-xs ${STATE.engineerData.previewTab === "image" ? "selected" : ""}">亮框圖片</button>
-                <button id="tab-preview-text" type="button" class="chip-pill text-xs ${STATE.engineerData.previewTab === "text" ? "selected" : ""}">純文字</button>
-              </div>
-              <div class="flex items-center gap-2">
-                <button id="eng-prev-page" type="button" class="btn-secondary text-xs py-1 px-2.5">上一頁</button>
-                <span class="text-xs mono text-slate-600">第 <b id="eng-preview-page">${STATE.engineerData.previewPage}</b> 頁</span>
-                <button id="eng-next-page" type="button" class="btn-secondary text-xs py-1 px-2.5">下一頁</button>
-              </div>
-            </div>
-            <div id="eng-pdf-image-wrap"></div>
-            <div id="eng-pdf-preview" class="pdf-preview-box hidden">載入中...</div>
-          </div>
-        </div>
+        <div id="eng-detail-pane" class="lg:col-span-7 space-y-5"></div>
       </div>
     `
     }
@@ -174,7 +128,7 @@ export async function renderEngineerView() {
       try {
         await api("/api/engineer/rules", { method: "POST", body: sug });
         STATE.engineerData.suggestedRule = null;
-        toast(`已新增規則「${sug.pattern}」至 D3 清冊`);
+        toast(`已新增萃取規則「${sug.pattern}」`);
         renderEngineerView();
       } catch (err) {
         toast(err.message, "error");
@@ -186,42 +140,81 @@ export async function renderEngineerView() {
     };
   }
 
-  document.getElementById("eng-show-all").onchange = (e) => {
-    STATE.engineerData.showAll = e.target.checked;
-    renderEngineerView();
-  };
-  document.querySelectorAll(".eng-pick-btn").forEach((btn) => {
-    btn.onclick = () => {
-      STATE.engineerData.selectedId = Number(btn.dataset.id);
-      renderEngineerView();
-    };
-  });
+  function renderDetailPane(item) {
+    const pane = document.getElementById("eng-detail-pane");
+    if (!pane || !item) return;
+    STATE.engineerData.previewPage = item.page_num || 1;
+    if (!hasPhysicalPdf(item)) {
+      STATE.engineerData.previewTab = "text";
+    }
+    pane.innerHTML = `
+      <form id="eng-fix-form" class="clean-card p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+          <div>
+            <div class="text-sm font-bold text-slate-900">#${item.metric_id} · ${esc(item.company_name)} · ${esc(metricNames[item.metric_type])}</div>
+            <div class="text-xs text-amber-700 mt-1">${esc(item.review_reason || "人工覆核")}</div>
+          </div>
+          ${statusBadge(item.status)}
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">補正後數值（含單位）</label>
+            <input id="fix-value" class="field-input mono" value="${item.value === "無" ? "" : esc(item.value)}" required />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">來源頁碼</label>
+            <input id="fix-page" type="number" class="field-input mono" value="${item.page_num || 1}" min="1" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">原文佐證</label>
+          <textarea id="fix-evidence" rows="3" class="field-input text-xs">${esc(item.evidence || "")}</textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">補正說明</label>
+          <input id="fix-note" class="field-input text-xs" value="表格跨欄 / 斷字，人工確認" />
+        </div>
+        <button id="eng-fix-submit" type="submit" class="btn-primary">寫入補正並結案任務</button>
+      </form>
 
-  if (cur) {
-    loadPagePreview(cur.metric_id, STATE.engineerData.previewPage, cur);
+      <div class="clean-card p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold text-slate-900">PDF 來源頁溯源</span>
+            <button id="tab-preview-image" type="button" class="chip-pill text-xs ${STATE.engineerData.previewTab === "image" ? "selected" : ""}">亮框圖片</button>
+            <button id="tab-preview-text" type="button" class="chip-pill text-xs ${STATE.engineerData.previewTab === "text" ? "selected" : ""}">純文字</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="eng-prev-page" type="button" class="btn-secondary text-xs py-1 px-2.5">上一頁</button>
+            <span class="text-xs mono text-slate-600">第 <b id="eng-preview-page">${STATE.engineerData.previewPage}</b> 頁</span>
+            <button id="eng-next-page" type="button" class="btn-secondary text-xs py-1 px-2.5">下一頁</button>
+          </div>
+        </div>
+        <div id="eng-pdf-image-wrap"></div>
+        <div id="eng-pdf-preview" class="pdf-preview-box hidden">載入中...</div>
+      </div>
+    `;
+
+    loadPagePreview(item.metric_id, STATE.engineerData.previewPage, item);
     document.getElementById("tab-preview-image").onclick = () => {
       STATE.engineerData.previewTab = "image";
       document.getElementById("tab-preview-image").classList.add("selected");
       document.getElementById("tab-preview-text").classList.remove("selected");
-      loadPagePreview(cur.metric_id, STATE.engineerData.previewPage, cur);
+      loadPagePreview(item.metric_id, STATE.engineerData.previewPage, item);
     };
     document.getElementById("tab-preview-text").onclick = () => {
       STATE.engineerData.previewTab = "text";
       document.getElementById("tab-preview-text").classList.add("selected");
       document.getElementById("tab-preview-image").classList.remove("selected");
-      loadPagePreview(cur.metric_id, STATE.engineerData.previewPage, cur);
+      loadPagePreview(item.metric_id, STATE.engineerData.previewPage, item);
     };
     document.getElementById("eng-prev-page").onclick = () => {
-      loadPagePreview(cur.metric_id, Math.max(1, (STATE.engineerData.previewPage || 1) - 1), cur);
+      loadPagePreview(item.metric_id, Math.max(1, (STATE.engineerData.previewPage || 1) - 1), item);
     };
     document.getElementById("eng-next-page").onclick = () => {
-      loadPagePreview(cur.metric_id, (STATE.engineerData.previewPage || 1) + 1, cur);
+      loadPagePreview(item.metric_id, (STATE.engineerData.previewPage || 1) + 1, item);
     };
-  }
-
-  const form = document.getElementById("eng-fix-form");
-  if (form && cur) {
-    form.onsubmit = async (e) => {
+    document.getElementById("eng-fix-form").onsubmit = async (e) => {
       e.preventDefault();
       const btn = document.getElementById("eng-fix-submit");
       btn.disabled = true;
@@ -229,7 +222,7 @@ export async function renderEngineerView() {
         const res = await api("/api/engineer/correct", {
           method: "POST",
           body: {
-            indicator_id: cur.metric_id,
+            indicator_id: item.metric_id,
             value: document.getElementById("fix-value").value.trim(),
             page_num: Number(document.getElementById("fix-page").value),
             evidence: document.getElementById("fix-evidence").value,
@@ -238,13 +231,37 @@ export async function renderEngineerView() {
         });
         STATE.comparisonRows = null;
         STATE.engineerData.suggestedRule = res.suggested_rule || null;
-        toast(`#${cur.metric_id} 已補正並結案任務`);
+        toast(`#${item.metric_id} 已補正並結案任務`);
         await renderEngineerView();
       } catch (err) {
         toast(err.message, "error");
         btn.disabled = false;
       }
     };
+  }
+
+  document.getElementById("eng-show-all").onchange = (e) => {
+    STATE.engineerData.showAll = e.target.checked;
+    renderEngineerView();
+  };
+  document.querySelectorAll(".eng-pick-btn").forEach((btn) => {
+    btn.onclick = () => {
+      const nextId = Number(btn.dataset.id);
+      STATE.engineerData.selectedId = nextId;
+      document.querySelectorAll(".eng-pick-btn").forEach((b) => {
+        const active = Number(b.dataset.id) === nextId;
+        b.classList.toggle("border-teal-600", active);
+        b.classList.toggle("bg-teal-50/70", active);
+        b.classList.toggle("border-slate-200", !active);
+        b.classList.toggle("hover:bg-slate-50", !active);
+      });
+      const picked = rows.find((r) => r.metric_id === nextId);
+      if (picked) renderDetailPane(picked);
+    };
+  });
+
+  if (cur) {
+    renderDetailPane(cur);
   }
   window.scrollTo(0, prevY);
 }

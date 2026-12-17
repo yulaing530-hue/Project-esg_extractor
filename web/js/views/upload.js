@@ -45,8 +45,25 @@ function renderIngestResult() {
           })
           .join("")}
       </div>
+      <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-200">
+        <button id="ingest-go-query" type="button" class="btn-secondary text-xs py-1.5 px-3">前往指標明細檢視原文</button>
+        <button id="ingest-go-compare" type="button" class="btn-primary text-xs py-1.5 px-3">前往企業比較儀表板</button>
+      </div>
     </div>
   `;
+  const goQuery = document.getElementById("ingest-go-query");
+  if (goQuery) {
+    goQuery.onclick = () => {
+      STATE.queryFilter = { company: res.company || "" };
+      window.location.hash = "#query";
+    };
+  }
+  const goCompare = document.getElementById("ingest-go-compare");
+  if (goCompare) {
+    goCompare.onclick = () => {
+      window.location.hash = "#compare";
+    };
+  }
 }
 
 async function pollJob(jobId) {
@@ -208,7 +225,16 @@ export async function renderUploadView() {
     }
     droppedFile = file;
     const mb = (file.size / (1024 * 1024)).toFixed(2);
-    dropLabel.innerHTML = `已選擇：<b class="text-slate-900">${esc(file.name)}</b> <span class="mono text-slate-500">(${mb} MB)</span>`;
+    dropLabel.innerHTML = `已選擇：<b class="text-slate-900">${esc(file.name)}</b> <span class="mono text-slate-500">(${mb} MB)</span><button type="button" id="pdf-clear-btn" class="ml-2 text-rose-600 underline">清除</button>`;
+    const clearPdfBtn = document.getElementById("pdf-clear-btn");
+    if (clearPdfBtn) {
+      clearPdfBtn.onclick = (ev) => {
+        ev.stopPropagation();
+        droppedFile = null;
+        fileInput.value = "";
+        dropLabel.innerHTML = `拖放 PDF 檔案至此處，或 <span class="text-teal-700 font-semibold">點擊選擇檔案</span>（上限 50 MB）`;
+      };
+    }
   };
 
   dropzone.onclick = () => fileInput.click();
@@ -338,53 +364,6 @@ export async function renderUploadView() {
       }
       if (res.job_id) {
         await pollJob(res.job_id);
-      } else if (activeFile.size > CHUNK_THRESHOLD_BYTES) {
-        const uploadId = `up_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-        const totalChunks = Math.ceil(activeFile.size / CHUNK_SIZE_BYTES);
-        const box = document.getElementById("ingest-result-box");
-        for (let idx = 0; idx < totalChunks; idx += 1) {
-          const start = idx * CHUNK_SIZE_BYTES;
-          const end = Math.min(activeFile.size, start + CHUNK_SIZE_BYTES);
-          const pct = Math.round(((idx + 1) / totalChunks) * 100);
-          if (box) {
-            box.innerHTML = `
-              <div class="clean-card p-5 space-y-3">
-                <div class="flex items-center justify-between text-xs text-slate-700 font-semibold">
-                  <span>正在分片上傳大型報告書（第 ${idx + 1} / ${totalChunks} 片）...</span>
-                  <span class="mono">${pct}%</span>
-                </div>
-                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-                  <div class="h-2 bg-teal-700 rounded-full" style="width:${pct}%"></div>
-                </div>
-              </div>
-            `;
-          }
-          const cqs = new URLSearchParams({
-            upload_id: uploadId,
-            chunk_index: String(idx),
-            total_chunks: String(totalChunks),
-          });
-          await api(`/api/reports/upload-chunk?${cqs.toString()}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/octet-stream" },
-            body: activeFile.slice(start, end),
-          });
-        }
-        res = await api("/api/reports/upload-complete?async=true", {
-          method: "POST",
-          body: {
-            upload_id: uploadId,
-            filename: activeFile.name,
-            company,
-            year,
-            language,
-            force,
-            vision_fallback: visionFallback,
-            async: true,
-            api_key: STATE.apiKeySession,
-            model: STATE.modelSession,
-          },
-        });
       } else {
         STATE.lastIngest = res;
         if (res.quota) {
@@ -405,6 +384,7 @@ export async function renderUploadView() {
     e.preventDefault();
     const btn = document.getElementById("fb-submit-btn");
     btn.disabled = true;
+    btn.textContent = "擷取中，請稍候...";
     try {
       const res = await api("/api/reports/web-fallback?async=true", {
         method: "POST",
@@ -421,53 +401,6 @@ export async function renderUploadView() {
       });
       if (res.job_id) {
         await pollJob(res.job_id);
-      } else if (activeFile.size > CHUNK_THRESHOLD_BYTES) {
-        const uploadId = `up_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-        const totalChunks = Math.ceil(activeFile.size / CHUNK_SIZE_BYTES);
-        const box = document.getElementById("ingest-result-box");
-        for (let idx = 0; idx < totalChunks; idx += 1) {
-          const start = idx * CHUNK_SIZE_BYTES;
-          const end = Math.min(activeFile.size, start + CHUNK_SIZE_BYTES);
-          const pct = Math.round(((idx + 1) / totalChunks) * 100);
-          if (box) {
-            box.innerHTML = `
-              <div class="clean-card p-5 space-y-3">
-                <div class="flex items-center justify-between text-xs text-slate-700 font-semibold">
-                  <span>正在分片上傳大型報告書（第 ${idx + 1} / ${totalChunks} 片）...</span>
-                  <span class="mono">${pct}%</span>
-                </div>
-                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
-                  <div class="h-2 bg-teal-700 rounded-full" style="width:${pct}%"></div>
-                </div>
-              </div>
-            `;
-          }
-          const cqs = new URLSearchParams({
-            upload_id: uploadId,
-            chunk_index: String(idx),
-            total_chunks: String(totalChunks),
-          });
-          await api(`/api/reports/upload-chunk?${cqs.toString()}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/octet-stream" },
-            body: activeFile.slice(start, end),
-          });
-        }
-        res = await api("/api/reports/upload-complete?async=true", {
-          method: "POST",
-          body: {
-            upload_id: uploadId,
-            filename: activeFile.name,
-            company,
-            year,
-            language,
-            force,
-            vision_fallback: visionFallback,
-            async: true,
-            api_key: STATE.apiKeySession,
-            model: STATE.modelSession,
-          },
-        });
       } else {
         STATE.lastIngest = res;
         if (res.quota) {
@@ -480,6 +413,7 @@ export async function renderUploadView() {
       toast(err.message, "error");
     } finally {
       btn.disabled = false;
+      btn.textContent = "從網頁文字擷取";
     }
   };
 

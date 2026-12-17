@@ -42,7 +42,11 @@ export async function api(path, opts = {}) {
   const data = contentType.includes("application/json") ? await resp.json() : await resp.text();
   if (!resp.ok) {
     if (resp.status === 401 && STATE.token) {
+      const hadUser = Boolean(STATE.user);
       clearSession();
+      if (hadUser) {
+        window.dispatchEvent(new CustomEvent("esg:session-expired"));
+      }
     }
     throw new Error((data && data.error) || `HTTP ${resp.status}`);
   }

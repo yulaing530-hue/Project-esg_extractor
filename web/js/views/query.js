@@ -29,6 +29,11 @@ async function openGroundModal(row) {
   dlg.showModal();
 
   const imgBox = document.getElementById("qdlg-img-box");
+  const hasPdf = Boolean(row.file_path && row.source_type !== "SEED" && row.source_type !== "WEB_TEXT");
+  if (!hasPdf) {
+    imgBox.textContent = "此筆為公開永續報告書彙整數據（未附 PDF 原檔），上方已顯示完整來源摘要";
+    return;
+  }
   try {
     if (queryDialogUrl) URL.revokeObjectURL(queryDialogUrl);
     queryDialogUrl = await fetchImageObjectUrl(`/api/indicators/${encodeURIComponent(row.metric_id)}/page-image`);
@@ -43,17 +48,20 @@ export async function renderQueryView() {
   const compRes = await api("/api/companies");
   const companies = compRes.companies || [];
 
+  const preCompany = STATE.queryFilter?.company && companies.includes(STATE.queryFilter.company) ? STATE.queryFilter.company : "";
+
   root.innerHTML = `
     <div class="clean-card p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
       <div>
         <h1 class="text-xl font-bold text-slate-900">ESG 指標查詢</h1>
         <p class="text-xs text-slate-500 mt-1">篩選各企業年度指標與原文來源</p>
       </div>
+      <button id="q-bar-reset" type="button" class="btn-secondary text-xs py-1 px-3 ${preCompany ? "" : "hidden"}">重設篩選</button>
     </div>
     <div class="clean-card p-4 mb-5 grid grid-cols-1 sm:grid-cols-4 gap-3">
       <select id="q-company" class="field-input">
         <option value="">（全部企業）</option>
-        ${companies.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}
+        ${companies.map((c) => `<option value="${esc(c)}" ${preCompany === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
       </select>
       <input id="q-year" type="number" class="field-input mono" placeholder="年度 (空白=全部)" />
       <select id="q-lang" class="field-input">
@@ -78,6 +86,9 @@ export async function renderQueryView() {
     const y = document.getElementById("q-year").value;
     const l = document.getElementById("q-lang").value;
     const s = document.getElementById("q-status").value;
+    STATE.queryFilter = { company: c };
+    const barReset = document.getElementById("q-bar-reset");
+    if (barReset) barReset.classList.toggle("hidden", !(c || y || l || s));
     if (c) params.set("company", c);
     if (y) params.set("year", y);
     if (l) params.set("language", l);
@@ -139,6 +150,16 @@ export async function renderQueryView() {
       btn.onclick = () => openGroundModal(items[Number(btn.dataset.idx)]);
     });
   };
+
+  const resetAllFilters = () => {
+    document.getElementById("q-company").value = "";
+    document.getElementById("q-year").value = "";
+    document.getElementById("q-lang").value = "";
+    document.getElementById("q-status").value = "";
+    STATE.queryFilter = { company: "" };
+    loadRows();
+  };
+  document.getElementById("q-bar-reset").onclick = resetAllFilters;
 
   ["q-company", "q-year", "q-lang", "q-status"].forEach((id) => {
     document.getElementById(id).onchange = loadRows;

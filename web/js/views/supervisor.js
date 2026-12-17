@@ -54,9 +54,12 @@ export async function renderSupervisorView() {
         </div>
       </div>
       <div id="sample-list" class="space-y-3">
-        ${STATE.auditData.sampled
-          .map(
-            (m) => `
+        ${
+          !STATE.auditData.sampled.length
+            ? `<div class="text-xs text-slate-500 py-2">點擊右上角「隨機抽樣」抽取待核對指標</div>`
+            : STATE.auditData.sampled
+                .map(
+                  (m) => `
           <div class="p-4 rounded-md border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
             <div>
               <div class="text-sm font-bold text-slate-900">#${m.metric_id} · ${esc(m.company_name)} (${m.year}) · ${esc(metricNames[m.metric_type])}：<span class="mono text-teal-800">${esc(m.value)}</span></div>
@@ -68,8 +71,9 @@ export async function renderSupervisorView() {
             </div>
           </div>
         `
-          )
-          .join("")}
+                )
+                .join("")
+        }
       </div>
     </div>
 
@@ -164,7 +168,7 @@ export async function renderSupervisorView() {
           method: "POST",
           body: { indicator_id: Number(btn.dataset.id), result: btn.dataset.res, notes: "Web 抽驗核對" },
         });
-        toast(`#${btn.dataset.id} 抽驗結果已記錄 (${btn.dataset.res})`);
+        toast(`#${btn.dataset.id} 抽驗結果已記錄（${btn.dataset.res === "PASS" ? "正確" : "錯誤"}）`);
         STATE.auditData.sampled = STATE.auditData.sampled.filter((x) => x.metric_id !== Number(btn.dataset.id));
         renderSupervisorView();
       } catch (err) {
@@ -214,6 +218,7 @@ export async function renderLogsView() {
   const root = document.getElementById("view-root");
   const data = await api("/api/audit/logs");
   const logs = data.logs || [];
+  const roleLabels = STATE.meta?.role_labels || {};
   root.innerHTML = `
     <div class="clean-card p-5 mb-5">
       <h1 class="text-xl font-bold text-slate-900">操作紀錄</h1>
@@ -229,7 +234,7 @@ export async function renderLogsView() {
             <tr>
               <td class="mono text-xs">#${l.log_id}</td>
               <td><span class="badge badge-ok">${esc(l.operator_code)}</span></td>
-              <td class="mono text-xs">${esc(l.role)}</td>
+              <td class="text-xs">${esc(roleLabels[l.role] || l.role)}</td>
               <td class="mono text-xs font-semibold">${esc(l.action)}</td>
               <td class="text-xs text-slate-600">${esc(l.detail)}</td>
               <td class="mono text-xs text-slate-500 whitespace-nowrap">${esc(l.created_at)}</td>

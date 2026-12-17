@@ -11,6 +11,8 @@ export const STATE = {
   compareState: { search: "", sortKey: "emissions_tonnes", sortDir: "desc", logScale: false, latestOnly: true },
   sandboxState: { rate: 300, plan: "general", minRe: 20, radarCompanies: [] },
   comparisonRows: null,
+  queryFilter: { company: "" },
+  qaCompany: "",
   queryRows: [],
   lastIngest: null,
   engineerData: { tasks: [], indicators: [], rules: [], showAll: false, selectedId: null, pageText: "", previewPage: 1, previewTab: "image", suggestedRule: null },
@@ -51,6 +53,8 @@ export function clearSession() {
   STATE.token = "";
   STATE.user = null;
   STATE.comparisonRows = null;
+  STATE.queryFilter = { company: "" };
+  STATE.qaCompany = "";
   STATE.shellMounted = false;
   localStorage.removeItem("esg_token");
   localStorage.removeItem("esg_user");

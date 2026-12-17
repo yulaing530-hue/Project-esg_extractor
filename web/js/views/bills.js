@@ -28,6 +28,14 @@ function reviewStatusLabel(status) {
   return status || "正常";
 }
 
+function billStatusLabel(status) {
+  if (status === "FLAGGED") return "重複／違規攔截";
+  if (status === "WARNING") return "用量異常警示";
+  if (status === "APPROVED") return "主管已核准";
+  if (status === "REJECTED") return "主管已退件";
+  return "稽核通過";
+}
+
 function billBadge(status) {
   if (status === "FLAGGED") return `<span class="badge badge-danger">重複／違規攔截</span>`;
   if (status === "WARNING") return `<span class="badge badge-warn">用量異常警示</span>`;
@@ -117,7 +125,7 @@ export async function renderBillsView() {
 
   const qs = new URLSearchParams();
   if (billFilterOrg) qs.set("org_unit", billFilterOrg);
-  if (billFilterStatus) qs.set("audit_status", billFilterStatus);
+  if (billFilterStatus && billFilterStatus !== "PENDING_REVIEW") qs.set("audit_status", billFilterStatus);
   const data = await api(`/api/bills${qs.toString() ? `?${qs.toString()}` : ""}`);
   const summary = data.summary || {
     total_bills: 0,
@@ -130,7 +138,10 @@ export async function renderBillsView() {
     by_period: [],
     by_org: [],
   };
-  const items = data.items || [];
+  let items = data.items || [];
+  if (billFilterStatus === "PENDING_REVIEW") {
+    items = items.filter((r) => r.audit_status === "FLAGGED" || r.audit_status === "WARNING");
+  }
   const canUpload = hasPerm("ESG-02");
   const canExport = hasPerm("ESG-04");
   const canReview = hasPerm("ESG-07");
@@ -180,11 +191,17 @@ export async function renderBillsView() {
         </div>
         <div id="bill-queue-list" class="space-y-1.5 hidden"></div>
         <div class="grid grid-cols-2 gap-2.5">
-          <input id="bv-org" class="field-input text-xs" value="淡江資管智慧製造實驗室" placeholder="組織／實驗室單位" required />
-          <select id="bv-year" class="field-input text-xs mono">
-            <option value="2024">2024 係數 (0.494)</option>
-            <option value="2023">2023 係數 (0.495)</option>
-          </select>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">單位名稱</label>
+            <input id="bv-org" class="field-input text-xs" value="淡江資管智慧製造實驗室" placeholder="組織／實驗室單位" required />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">排放係數年度</label>
+            <select id="bv-year" class="field-input text-xs mono">
+              <option value="2024">2024 係數 (0.494)</option>
+              <option value="2023">2023 係數 (0.495)</option>
+            </select>
+          </div>
         </div>
         <button id="bv-submit-btn" type="submit" class="btn-primary w-full">開始辨識並登錄</button>
       </form>
@@ -199,19 +216,37 @@ export async function renderBillsView() {
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <input id="bm-org" class="field-input text-xs" value="淡江資管智慧製造實驗室" placeholder="單位名稱" required />
-          <select id="bm-type" class="field-input text-xs">
-            <option value="electricity">台電電費單 (Scope 2)</option>
-            <option value="water">自來水費單 (Scope 3)</option>
-            <option value="fuel">公務車油單 (Scope 1)</option>
-            <option value="travel_hsr">高鐵差旅票根 (Scope 3)</option>
-          </select>
-          <input id="bm-period" class="field-input text-xs mono" value="2026-11" placeholder="YYYY-MM" required />
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">單位名稱</label>
+            <input id="bm-org" class="field-input text-xs" value="淡江資管智慧製造實驗室" placeholder="單位名稱" required />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">單據類別</label>
+            <select id="bm-type" class="field-input text-xs">
+              <option value="electricity">台電電費單 (Scope 2)</option>
+              <option value="water">自來水費單 (Scope 3)</option>
+              <option value="fuel">公務車油單 (Scope 1)</option>
+              <option value="travel_hsr">高鐵差旅票根 (Scope 3)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">計費期間</label>
+            <input id="bm-period" class="field-input text-xs mono" value="2026-11" placeholder="YYYY-MM" required />
+          </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <input id="bm-inv" class="field-input text-xs mono" value="AB-84920999" placeholder="發票／流水號" required />
-          <input id="bm-usage" type="number" step="0.1" class="field-input text-xs mono" value="2050" placeholder="用量 (度/L/km)" required />
-          <input id="bm-twd" type="number" class="field-input text-xs mono" value="7680" placeholder="金額 (NTD)" required />
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">發票／流水號</label>
+            <input id="bm-inv" class="field-input text-xs mono" value="AB-84920999" placeholder="發票／流水號" required />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">活動用量</label>
+            <input id="bm-usage" type="number" step="0.1" class="field-input text-xs mono" value="2050" placeholder="用量 (度/L/km)" required />
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">報銷金額 (NTD)</label>
+            <input id="bm-twd" type="number" class="field-input text-xs mono" value="7680" placeholder="金額 (NTD)" required />
+          </div>
         </div>
         <button id="bm-submit-btn" type="submit" class="btn-secondary w-full">計算碳排並執行報銷稽核</button>
       </form>
@@ -247,6 +282,7 @@ export async function renderBillsView() {
           </select>
           <select id="bill-filter-status" class="field-input text-xs py-1 px-2.5" style="width:auto">
             <option value="">全部稽核狀態</option>
+            <option value="PENDING_REVIEW" ${billFilterStatus === "PENDING_REVIEW" ? "selected" : ""}>全部待覆核異常</option>
             <option value="FLAGGED" ${billFilterStatus === "FLAGGED" ? "selected" : ""}>重複／違規攔截</option>
             <option value="WARNING" ${billFilterStatus === "WARNING" ? "selected" : ""}>用量異常警示</option>
             <option value="OK" ${billFilterStatus === "OK" ? "selected" : ""}>稽核通過</option>
@@ -341,16 +377,25 @@ export async function renderBillsView() {
     const seq = ++filterReqSeq;
     const q = new URLSearchParams();
     if (billFilterOrg) q.set("org_unit", billFilterOrg);
-    if (billFilterStatus) q.set("audit_status", billFilterStatus);
+    if (billFilterStatus && billFilterStatus !== "PENDING_REVIEW") q.set("audit_status", billFilterStatus);
     const next = await api(`/api/bills${q.toString() ? `?${q.toString()}` : ""}`, { cache: "no-store" });
     if (seq !== filterReqSeq) return;
     const s = next.summary || summary;
-    currentItems = next.items || [];
+    let nextItems = next.items || [];
+    if (billFilterStatus === "PENDING_REVIEW") {
+      nextItems = nextItems.filter((r) => r.audit_status === "FLAGGED" || r.audit_status === "WARNING");
+    }
+    currentItems = nextItems;
 
     const orgSel = document.getElementById("bill-filter-org");
     const statusSel = document.getElementById("bill-filter-status");
     const resetBtn = document.getElementById("bill-filter-reset");
-    if (orgSel) orgSel.value = billFilterOrg;
+    if (orgSel) {
+      const nextOrgs = (s.by_org || []).map((x) => x.org_unit);
+      orgSel.innerHTML = `<option value="">全部單位</option>` +
+        nextOrgs.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join("");
+      orgSel.value = billFilterOrg;
+    }
     if (statusSel) statusSel.value = billFilterStatus;
     if (resetBtn) resetBtn.classList.toggle("hidden", !(billFilterOrg || billFilterStatus));
 
@@ -411,7 +456,7 @@ export async function renderBillsView() {
   const pendingBtn = document.getElementById("filter-pending-btn");
   if (pendingBtn) {
     pendingBtn.onclick = () => {
-      billFilterStatus = "FLAGGED";
+      billFilterStatus = "PENDING_REVIEW";
       refreshBillsInPlace();
     };
   }
@@ -534,10 +579,9 @@ export async function renderBillsView() {
       renderQueue();
     }
     toast(`批次處理完成：成功入庫 ${okCount} 筆單據`, okCount > 0 ? "ok" : "warn");
+    btn.disabled = false;
     if (okCount > 0) {
-      setTimeout(() => renderBillsView(), 600);
-    } else {
-      btn.disabled = false;
+      await refreshBillsInPlace();
     }
   };
 
@@ -579,10 +623,11 @@ export async function renderBillsView() {
           amount_twd: Number(document.getElementById("bm-twd").value),
         },
       });
-      toast(`已入庫 #${res.bill_id}（${res.co2e_kg} kg CO2e · ${res.audit_status}）`, res.audit_status === "OK" ? "ok" : "warn");
-      renderBillsView();
+      toast(`已入庫 #${res.bill_id}（${res.co2e_kg} kg CO2e · ${billStatusLabel(res.audit_status)}）`, res.audit_status === "OK" ? "ok" : "warn");
+      await refreshBillsInPlace();
     } catch (err) {
       toast(err.message, "error");
+    } finally {
       btn.disabled = false;
     }
   };

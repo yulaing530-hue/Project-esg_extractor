@@ -1,5 +1,5 @@
 import { STATE, ICONS, clearSession } from "./js/state.js";
-import { api, esc } from "./js/api.js";
+import { api, esc, toast } from "./js/api.js";
 import { disposeCharts } from "./js/charts.js";
 import { signOutFirebase } from "./js/firebase_auth.js";
 import { renderLogin } from "./js/views/login.js";
@@ -275,6 +275,12 @@ window.addEventListener("hashchange", () => {
 });
 
 window.addEventListener("esg:quota-updated", updateQuotaDisplay);
+
+window.addEventListener("esg:session-expired", () => {
+  toast("登入狀態已過期，請重新登入", "warn");
+  window.location.hash = "";
+  render();
+});
 
 async function bootstrap() {
   const [meta, demo] = await Promise.all([api("/api/meta"), api("/api/auth/demo-accounts")]);

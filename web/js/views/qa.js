@@ -70,6 +70,7 @@ export async function renderQAView() {
   const root = document.getElementById("view-root");
   const compRes = await api("/api/companies");
   const companies = compRes.companies || [];
+  const preCompany = STATE.qaCompany && companies.includes(STATE.qaCompany) ? STATE.qaCompany : "";
 
   root.innerHTML = `
     <div class="clean-card p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
@@ -77,6 +78,7 @@ export async function renderQAView() {
         <h1 class="text-xl font-bold text-slate-900">ESG 永續問答</h1>
         <p class="text-xs text-slate-500 mt-1">依已收錄報告內容回答，點擊引用標籤可檢視原文</p>
       </div>
+      <button id="qa-clear-btn" type="button" class="btn-secondary text-xs py-1 px-3 ${STATE.qaHistory.length ? "" : "hidden"}">清空紀錄</button>
     </div>
 
     <form id="qa-form" class="clean-card p-5 mb-5 space-y-3">
@@ -84,7 +86,7 @@ export async function renderQAView() {
         <div class="sm:col-span-3">
           <select id="qa-company" class="field-input text-xs">
             <option value="">（全部企業自動檢索）</option>
-            ${companies.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}
+            ${companies.map((c) => `<option value="${esc(c)}" ${preCompany === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
           </select>
         </div>
         <div class="sm:col-span-7">
@@ -101,49 +103,76 @@ export async function renderQAView() {
       </div>
     </form>
 
-    <div id="qa-history-box" class="space-y-4">
-      ${
-        !STATE.qaHistory.length
-          ? `<div class="clean-card p-8 text-center text-sm text-slate-500">輸入問題或點選上方範例提問，回答將附上可點擊檢視的原文出處</div>`
-          : STATE.qaHistory
-              .map(
-                (entry, hIdx) => `
-            <div class="clean-card p-5 space-y-3" data-hist="${hIdx}">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="text-sm font-bold text-slate-900">Q：${esc(entry.question)}</div>
-                <span class="badge ${entry.mode === "gemini_rag" ? "badge-ok" : "badge-neutral"}">
-                  ${entry.mode === "gemini_rag" ? "Gemini 實證生成" : "本地實證檢索"}
-                </span>
-              </div>
-              <div class="qa-answer text-sm text-slate-800 leading-relaxed">
-                ${formatAnswerHtml(entry.answer, entry.citations)}
-              </div>
-              ${
-                entry.citations?.length
-                  ? `<div class="pt-3 border-t border-slate-200">
-                      <div class="text-xs font-semibold text-slate-600 mb-2">實證來源清單（點擊開啟 PDF 原頁溯源）：</div>
-                      <div class="flex flex-wrap gap-2">
-                        ${entry.citations
-                          .map(
-                            (c, cIdx) => `
-                          <button type="button" class="citation-pill qa-cit-btn" data-hist-idx="${hIdx}" data-cit-idx="${cIdx}">
-                            ${esc(c.tag)} · ${esc(c.value || "")}
-                          </button>
-                        `
-                          )
-                          .join("")}
-                      </div>
-                    </div>`
-                  : ""
-              }
-            </div>
-          `
-              )
-              .join("")
-      }
-    </div>
+    <div id="qa-history-box" class="space-y-4"></div>
     <dialog id="qa-ground-dialog" class="esg-dialog"></dialog>
   `;
+
+  function renderHistoryBox() {
+    const clearBtn = document.getElementById("qa-clear-btn");
+    if (clearBtn) clearBtn.classList.toggle("hidden", !STATE.qaHistory.length);
+    const box = document.getElementById("qa-history-box");
+    if (!box) return;
+    if (!STATE.qaHistory.length) {
+      box.innerHTML = `<div class="clean-card p-8 text-center text-sm text-slate-500">輸入問題或點選上方範例提問，回答將附上可點擊檢視的原文出處</div>`;
+      return;
+    }
+    box.innerHTML = STATE.qaHistory
+      .map(
+        (entry, hIdx) => `
+      <div class="clean-card p-5 space-y-3" data-hist="${hIdx}">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-sm font-bold text-slate-900">Q：${esc(entry.question)}</div>
+          <span class="badge ${entry.mode === "gemini_rag" ? "badge-ok" : "badge-neutral"}">
+            ${entry.mode === "gemini_rag" ? "AI 綜合回答" : "資料庫檢索"}
+          </span>
+        </div>
+        <div class="qa-answer text-sm text-slate-800 leading-relaxed">
+          ${formatAnswerHtml(entry.answer, entry.citations)}
+        </div>
+        ${
+          entry.citations?.length
+            ? `<div class="pt-3 border-t border-slate-200">
+                <div class="text-xs font-semibold text-slate-600 mb-2">參考來源（點擊檢視原文出處）：</div>
+                <div class="flex flex-wrap gap-2">
+                  ${entry.citations
+                    .map(
+                      (c, cIdx) => `
+                    <button type="button" class="citation-pill qa-cit-btn" data-hist-idx="${hIdx}" data-cit-idx="${cIdx}">
+                      ${esc(c.tag)} · ${esc(c.value || "")}
+                    </button>
+                  `
+                    )
+                    .join("")}
+                </div>
+              </div>`
+            : ""
+        }
+      </div>
+    `
+      )
+      .join("");
+
+    box.querySelectorAll(".qa-cit-btn").forEach((btn) => {
+      btn.onclick = () => {
+        const card = btn.closest("[data-hist]");
+        const hIdx = Number(btn.dataset.histIdx ?? card?.dataset.hist ?? 0);
+        const cIdx = Number(btn.dataset.citIdx ?? 0);
+        const cit = STATE.qaHistory[hIdx]?.citations?.[cIdx];
+        if (cit) openCitationModal(cit);
+      };
+    });
+  }
+
+  renderHistoryBox();
+
+  document.getElementById("qa-company").onchange = (e) => {
+    STATE.qaCompany = e.target.value || "";
+  };
+
+  document.getElementById("qa-clear-btn").onclick = () => {
+    STATE.qaHistory = [];
+    renderHistoryBox();
+  };
 
   document.querySelectorAll(".qa-starter-btn").forEach((btn) => {
     btn.onclick = () => {
@@ -152,19 +181,10 @@ export async function renderQAView() {
     };
   });
 
-  document.querySelectorAll(".qa-cit-btn").forEach((btn) => {
-    btn.onclick = () => {
-      const card = btn.closest("[data-hist]");
-      const hIdx = Number(btn.dataset.histIdx ?? card?.dataset.hist ?? 0);
-      const cIdx = Number(btn.dataset.citIdx ?? 0);
-      const cit = STATE.qaHistory[hIdx]?.citations?.[cIdx];
-      if (cit) openCitationModal(cit);
-    };
-  });
-
   document.getElementById("qa-form").onsubmit = async (e) => {
     e.preventDefault();
-    const q = document.getElementById("qa-question").value.trim();
+    const qInput = document.getElementById("qa-question");
+    const q = qInput.value.trim();
     if (!q) return;
     const btn = document.getElementById("qa-submit-btn");
     btn.disabled = true;
@@ -185,11 +205,13 @@ export async function renderQAView() {
       }
       STATE.qaHistory.unshift(res);
       if (STATE.qaHistory.length > 10) STATE.qaHistory.pop();
-      renderQAView();
+      qInput.value = "";
+      renderHistoryBox();
     } catch (err) {
       toast(err.message, "error");
+    } finally {
       btn.disabled = false;
-      btn.textContent = "實證回答";
+      btn.textContent = "送出提問";
     }
   };
 }

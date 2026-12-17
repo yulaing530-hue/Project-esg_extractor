@@ -1,5 +1,5 @@
 import { STATE, PALETTE } from "../state.js";
-import { api, esc } from "../api.js";
+import { api, esc, toast } from "../api.js";
 import { disposeCharts, makeChart } from "../charts.js";
 
 const RADAR_PALETTE = ["#0F766E", "#D97706", "#2563EB", "#E11D48"];
@@ -276,6 +276,12 @@ export async function renderSandboxView() {
     series: [{ type: "radar", data: buildRadarSeries(currentItems) }],
   });
 
+  function updatePlanButtons() {
+    document.querySelectorAll(".sb-plan-btn").forEach((btn) => {
+      btn.classList.toggle("active-pill", btn.dataset.plan === STATE.sandboxState.plan);
+    });
+  }
+
   function updateRadarOnly() {
     const selectedSet = new Set(STATE.sandboxState.radarCompanies);
     document.querySelectorAll(".radar-pick-btn").forEach((btn) => {
@@ -290,6 +296,7 @@ export async function renderSandboxView() {
     const { rate: rVal, plan: pVal, minRe: reVal } = STATE.sandboxState;
     document.getElementById("sb-rate-label").textContent = `NT$ ${rVal} / 公噸`;
     document.getElementById("sb-re-label").textContent = `${reVal}% 綠電`;
+    updatePlanButtons();
     const newFeeData = await api(
       `/api/sandbox/carbon-fee?rate=${encodeURIComponent(rVal)}&plan=${encodeURIComponent(pVal)}&min_re=${encodeURIComponent(reVal)}`
     );
@@ -304,12 +311,15 @@ export async function renderSandboxView() {
     updateRadarOnly();
   }
 
+  updatePlanButtons();
+
   const rateInput = document.getElementById("sb-rate");
   const reInput = document.getElementById("sb-re");
   rateInput.oninput = (e) => {
     STATE.sandboxState.rate = Number(e.target.value);
     STATE.sandboxState.plan = "custom";
     document.getElementById("sb-rate-label").textContent = `NT$ ${STATE.sandboxState.rate} / 公噸`;
+    updatePlanButtons();
   };
   rateInput.onchange = () => refreshFeeSimulation();
 
@@ -332,8 +342,15 @@ export async function renderSandboxView() {
       const name = btn.dataset.name;
       const list = STATE.sandboxState.radarCompanies;
       if (list.includes(name)) {
-        if (list.length > 1) STATE.sandboxState.radarCompanies = list.filter((x) => x !== name);
-      } else if (list.length < 4) {
+        if (list.length <= 1) {
+          toast("至少需保留 1 家企業進行對標", "warn");
+          return;
+        }
+        STATE.sandboxState.radarCompanies = list.filter((x) => x !== name);
+      } else if (list.length >= 4) {
+        toast("最多同時對標 4 家企業，請先取消其中一家", "warn");
+        return;
+      } else {
         STATE.sandboxState.radarCompanies = [...list, name];
       }
       updateRadarOnly();

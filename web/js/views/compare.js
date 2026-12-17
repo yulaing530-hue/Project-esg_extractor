@@ -28,30 +28,46 @@ function openCompanyModal(row) {
       </div>
       <button id="dlg-close-btn" class="btn-secondary text-xs py-1 px-3">關閉</button>
     </div>
-    <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <div class="p-3 rounded-md border border-slate-200 bg-slate-50">
-        <div class="text-xs text-slate-500">範疇一+二溫室氣體排放量</div>
-        <div class="text-sm font-bold text-slate-900 mono mt-1">${esc(row.scope_1_2_emissions)}</div>
+    <div class="p-5 space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="p-3 rounded-md border border-slate-200 bg-slate-50">
+          <div class="text-xs text-slate-500">範疇一+二溫室氣體排放量</div>
+          <div class="text-sm font-bold text-slate-900 mono mt-1">${esc(row.scope_1_2_emissions)}</div>
+        </div>
+        <div class="p-3 rounded-md border border-slate-200 bg-slate-50">
+          <div class="text-xs text-slate-500">總用電量</div>
+          <div class="text-sm font-bold text-slate-900 mono mt-1">${esc(row.electricity_consumption)}</div>
+        </div>
+        <div class="p-3 rounded-md border border-slate-200 bg-slate-50">
+          <div class="text-xs text-slate-500">製程用水回收率</div>
+          <div class="text-sm font-bold text-teal-800 mono mt-1">${esc(row.water_recycling_rate)}</div>
+        </div>
+        <div class="p-3 rounded-md border border-slate-200 bg-slate-50">
+          <div class="text-xs text-slate-500">再生能源使用比例</div>
+          <div class="text-sm font-bold text-slate-900 mono mt-1">${esc(row.renewable_energy_ratio)}</div>
+        </div>
+        <div class="p-3 rounded-md border border-slate-200 bg-slate-50 sm:col-span-2">
+          <div class="text-xs text-slate-500">廢棄物回收再利用率</div>
+          <div class="text-sm font-bold text-slate-900 mono mt-1">${esc(row.waste_recycling_rate)}</div>
+        </div>
       </div>
-      <div class="p-3 rounded-md border border-slate-200 bg-slate-50">
-        <div class="text-xs text-slate-500">總用電量</div>
-        <div class="text-sm font-bold text-slate-900 mono mt-1">${esc(row.electricity_consumption)}</div>
-      </div>
-      <div class="p-3 rounded-md border border-slate-200 bg-slate-50">
-        <div class="text-xs text-slate-500">製程用水回收率</div>
-        <div class="text-sm font-bold text-teal-800 mono mt-1">${esc(row.water_recycling_rate)}</div>
-      </div>
-      <div class="p-3 rounded-md border border-slate-200 bg-slate-50">
-        <div class="text-xs text-slate-500">再生能源使用比例</div>
-        <div class="text-sm font-bold text-slate-900 mono mt-1">${esc(row.renewable_energy_ratio)}</div>
-      </div>
-      <div class="p-3 rounded-md border border-slate-200 bg-slate-50 sm:col-span-2">
-        <div class="text-xs text-slate-500">廢棄物回收再利用率</div>
-        <div class="text-sm font-bold text-slate-900 mono mt-1">${esc(row.waste_recycling_rate)}</div>
+      <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200">
+        <button id="dlg-go-query" type="button" class="btn-secondary text-xs py-1.5 px-3">查看指標原文明細</button>
+        <button id="dlg-go-qa" type="button" class="btn-primary text-xs py-1.5 px-3">用 AI 追問此企業</button>
       </div>
     </div>
   `;
   document.getElementById("dlg-close-btn").onclick = () => dlg.close();
+  document.getElementById("dlg-go-query").onclick = () => {
+    dlg.close();
+    STATE.queryFilter = { company: row.company_name || "" };
+    window.location.hash = "#query";
+  };
+  document.getElementById("dlg-go-qa").onclick = () => {
+    dlg.close();
+    STATE.qaCompany = row.company_name || "";
+    window.location.hash = "#qa";
+  };
   dlg.onclick = (e) => {
     if (e.target === dlg) dlg.close();
   };
@@ -66,37 +82,8 @@ export async function renderCompareView(forceRefresh = false) {
     STATE.comparisonRows = data.items || [];
   }
   const allRows = STATE.comparisonRows;
-  const dedupedRows = (() => {
-    if (!STATE.compareState.latestOnly) return allRows;
-    const map = new Map();
-    for (const r of allRows) {
-      const prev = map.get(r.company_name);
-      if (!prev || Number(r.year) > Number(prev.year) || (Number(r.year) === Number(prev.year) && Number(r.report_id) > Number(prev.report_id))) {
-        map.set(r.company_name, r);
-      }
-    }
-    return Array.from(map.values());
-  })();
-  const sectors = [...new Set(dedupedRows.map((r) => r.sector || "半導體產業"))].sort();
+  const sectors = [...new Set(allRows.map((r) => r.sector || "半導體產業"))].sort();
   if (!STATE.selectedSectors.length) STATE.selectedSectors = [...sectors];
-
-  const kw = STATE.compareState.search.trim().toLowerCase();
-  const filtered = dedupedRows.filter((r) => {
-    if (!STATE.selectedSectors.includes(r.sector)) return false;
-    if (kw && !String(r.company_name || "").toLowerCase().includes(kw)) return false;
-    return true;
-  });
-  const rows = sortRows(filtered, STATE.compareState.sortKey, STATE.compareState.sortDir);
-
-  const avg = (arr) => (arr.length ? (arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1) + "%" : "—");
-  const avgWater = avg(rows.map((r) => r.water_pct).filter((v) => v != null));
-  const avgRenew = avg(rows.map((r) => r.renewable_pct).filter((v) => v != null));
-  const avgWaste = avg(rows.map((r) => r.waste_pct).filter((v) => v != null));
-
-  const sortArrow = (key) => {
-    if (STATE.compareState.sortKey !== key) return "";
-    return STATE.compareState.sortDir === "asc" ? " ↑" : " ↓";
-  };
 
   root.innerHTML = `
     <div class="clean-card p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
@@ -104,7 +91,7 @@ export async function renderCompareView(forceRefresh = false) {
         <h1 class="text-xl font-bold text-slate-900">企業 ESG 比較總覽</h1>
         <p class="text-xs text-slate-500 mt-1">點選圖表或列表可查看企業明細</p>
       </div>
-      <span class="text-xs text-slate-500 mono">目前比較 ${rows.length} 家企業</span>
+      <span id="cmp-header-count" class="text-xs text-slate-500 mono"></span>
     </div>
 
     <div class="clean-card p-4 mb-5 space-y-3">
@@ -135,19 +122,19 @@ export async function renderCompareView(forceRefresh = false) {
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
       <div class="clean-card p-4">
         <div class="text-xs text-slate-500 font-medium">比較企業數</div>
-        <div class="text-2xl font-bold text-slate-900 mono mt-1">${rows.length} 家</div>
+        <div id="cmp-kpi-count" class="text-2xl font-bold text-slate-900 mono mt-1">—</div>
       </div>
       <div class="clean-card p-4">
         <div class="text-xs text-slate-500 font-medium">平均製程水回收率</div>
-        <div class="text-2xl font-bold text-teal-700 mono mt-1">${avgWater}</div>
+        <div id="cmp-kpi-water" class="text-2xl font-bold text-teal-700 mono mt-1">—</div>
       </div>
       <div class="clean-card p-4">
         <div class="text-xs text-slate-500 font-medium">平均再生能源比例</div>
-        <div class="text-2xl font-bold text-slate-900 mono mt-1">${avgRenew}</div>
+        <div id="cmp-kpi-renew" class="text-2xl font-bold text-slate-900 mono mt-1">—</div>
       </div>
       <div class="clean-card p-4">
         <div class="text-xs text-slate-500 font-medium">平均廢棄物再利用率</div>
-        <div class="text-2xl font-bold text-slate-900 mono mt-1">${avgWaste}</div>
+        <div id="cmp-kpi-waste" class="text-2xl font-bold text-slate-900 mono mt-1">—</div>
       </div>
     </div>
 
@@ -157,9 +144,7 @@ export async function renderCompareView(forceRefresh = false) {
           <h3 class="text-sm font-bold text-slate-900">碳排放量與總用電量關聯分析</h3>
           <p class="text-xs text-slate-500">氣泡大小代表再生能源比例</p>
         </div>
-        <button id="toggle-log-btn" class="btn-secondary text-xs py-1 px-3">
-          ${STATE.compareState.logScale ? "切換為線性尺度" : "切換為對數尺度 (Log)"}
-        </button>
+        <button id="toggle-log-btn" class="btn-secondary text-xs py-1 px-3"></button>
       </div>
       <div id="chart-hero-scatter" class="chart-box"></div>
     </div>
@@ -193,12 +178,57 @@ export async function renderCompareView(forceRefresh = false) {
     <div class="clean-card overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
         <h3 class="text-sm font-bold text-slate-900">完整五項指標比較明細表</h3>
-        <span class="text-xs text-slate-500 mono">共 ${rows.length} 筆</span>
+        <span id="cmp-table-count" class="text-xs text-slate-500 mono"></span>
       </div>
-      ${
-        !rows.length
-          ? `<div class="p-8 text-center text-sm text-slate-500">沒有符合條件的企業資料</div>`
-          : `
+      <div id="cmp-table-wrap"></div>
+    </div>
+    <dialog id="company-detail-dialog" class="esg-dialog"></dialog>
+  `;
+
+  const sortArrow = (key) => {
+    if (STATE.compareState.sortKey !== key) return "";
+    return STATE.compareState.sortDir === "asc" ? " ↑" : " ↓";
+  };
+
+  function updateCompareContent({ rebuildCharts = true } = {}) {
+    const dedupedRows = (() => {
+      if (!STATE.compareState.latestOnly) return allRows;
+      const map = new Map();
+      for (const r of allRows) {
+        const prev = map.get(r.company_name);
+        if (!prev || Number(r.year) > Number(prev.year) || (Number(r.year) === Number(prev.year) && Number(r.report_id) > Number(prev.report_id))) {
+          map.set(r.company_name, r);
+        }
+      }
+      return Array.from(map.values());
+    })();
+
+    const kw = STATE.compareState.search.trim().toLowerCase();
+    const filtered = dedupedRows.filter((r) => {
+      if (!STATE.selectedSectors.includes(r.sector)) return false;
+      if (kw && !String(r.company_name || "").toLowerCase().includes(kw)) return false;
+      return true;
+    });
+    const rows = sortRows(filtered, STATE.compareState.sortKey, STATE.compareState.sortDir);
+
+    const avg = (arr) => (arr.length ? (arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(1) + "%" : "—");
+    document.getElementById("cmp-header-count").textContent = `目前比較 ${rows.length} 家企業`;
+    document.getElementById("cmp-kpi-count").textContent = `${rows.length} 家`;
+    document.getElementById("cmp-kpi-water").textContent = avg(rows.map((r) => r.water_pct).filter((v) => v != null));
+    document.getElementById("cmp-kpi-renew").textContent = avg(rows.map((r) => r.renewable_pct).filter((v) => v != null));
+    document.getElementById("cmp-kpi-waste").textContent = avg(rows.map((r) => r.waste_pct).filter((v) => v != null));
+    document.getElementById("cmp-table-count").textContent = `共 ${rows.length} 筆`;
+    document.getElementById("toggle-log-btn").textContent = STATE.compareState.logScale ? "切換為線性尺度" : "切換為對數尺度 (Log)";
+
+    document.querySelectorAll("[data-sector]").forEach((btn) => {
+      btn.classList.toggle("selected", STATE.selectedSectors.includes(btn.dataset.sector));
+    });
+
+    const tableWrap = document.getElementById("cmp-table-wrap");
+    if (!rows.length) {
+      tableWrap.innerHTML = `<div class="p-8 text-center text-sm text-slate-500">沒有符合條件的企業資料</div>`;
+    } else {
+      tableWrap.innerHTML = `
         <div class="overflow-x-auto">
           <table class="data-table">
             <thead>
@@ -234,39 +264,70 @@ export async function renderCompareView(forceRefresh = false) {
                 .join("")}
             </tbody>
           </table>
-        </div>`
-      }
-    </div>
-    <dialog id="company-detail-dialog" class="esg-dialog"></dialog>
-  `;
+        </div>
+      `;
+
+      tableWrap.querySelectorAll("[data-sort]").forEach((th) => {
+        th.onclick = () => {
+          const key = th.dataset.sort;
+          if (STATE.compareState.sortKey === key) {
+            STATE.compareState.sortDir = STATE.compareState.sortDir === "desc" ? "asc" : "desc";
+          } else {
+            STATE.compareState.sortKey = key;
+            STATE.compareState.sortDir = "desc";
+          }
+          updateCompareContent({ rebuildCharts: false });
+        };
+      });
+
+      tableWrap.querySelectorAll(".compare-row").forEach((tr) => {
+        tr.onclick = () => openCompanyModal(rows[Number(tr.dataset.idx)]);
+      });
+    }
+
+    if (rebuildCharts) {
+      disposeCharts();
+      renderCompareCharts(rows, sectors, {
+        logScale: STATE.compareState.logScale,
+        onCompanyClick: openCompanyModal,
+      });
+    }
+  }
 
   document.getElementById("sector-all-btn").onclick = () => {
     STATE.selectedSectors = [...sectors];
-    disposeCharts();
-    renderCompareView(false);
+    updateCompareContent({ rebuildCharts: true });
   };
 
   document.getElementById("latest-only-chk").onchange = (e) => {
     STATE.compareState.latestOnly = e.target.checked;
-    disposeCharts();
-    renderCompareView(false);
+    updateCompareContent({ rebuildCharts: true });
   };
 
-  document.getElementById("compare-search").oninput = (e) => {
-    STATE.compareState.search = e.target.value;
-    disposeCharts();
-    renderCompareView(false);
-    const input = document.getElementById("compare-search");
-    if (input) {
-      input.focus();
-      input.setSelectionRange(input.value.length, input.value.length);
-    }
-  };
+  const searchInput = document.getElementById("compare-search");
+  let isComposing = false;
+  let searchTimer = null;
+  searchInput.addEventListener("compositionstart", () => {
+    isComposing = true;
+  });
+  searchInput.addEventListener("compositionend", () => {
+    isComposing = false;
+    clearTimeout(searchTimer);
+    STATE.compareState.search = searchInput.value;
+    updateCompareContent({ rebuildCharts: true });
+  });
+  searchInput.addEventListener("input", () => {
+    if (isComposing) return;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      STATE.compareState.search = searchInput.value;
+      updateCompareContent({ rebuildCharts: true });
+    }, 120);
+  });
 
   document.getElementById("toggle-log-btn").onclick = () => {
     STATE.compareState.logScale = !STATE.compareState.logScale;
-    disposeCharts();
-    renderCompareView(false);
+    updateCompareContent({ rebuildCharts: true });
   };
 
   document.querySelectorAll("[data-sector]").forEach((btn) => {
@@ -279,31 +340,9 @@ export async function renderCompareView(forceRefresh = false) {
       } else {
         STATE.selectedSectors.push(s);
       }
-      disposeCharts();
-      renderCompareView(false);
+      updateCompareContent({ rebuildCharts: true });
     };
   });
 
-  document.querySelectorAll("[data-sort]").forEach((th) => {
-    th.onclick = () => {
-      const key = th.dataset.sort;
-      if (STATE.compareState.sortKey === key) {
-        STATE.compareState.sortDir = STATE.compareState.sortDir === "desc" ? "asc" : "desc";
-      } else {
-        STATE.compareState.sortKey = key;
-        STATE.compareState.sortDir = "desc";
-      }
-      disposeCharts();
-      renderCompareView(false);
-    };
-  });
-
-  document.querySelectorAll(".compare-row").forEach((tr) => {
-    tr.onclick = () => openCompanyModal(rows[Number(tr.dataset.idx)]);
-  });
-
-  renderCompareCharts(rows, sectors, {
-    logScale: STATE.compareState.logScale,
-    onCompanyClick: openCompanyModal,
-  });
+  updateCompareContent({ rebuildCharts: true });
 }
