@@ -203,6 +203,26 @@ class TestVisualGroundingVisionAndBills(unittest.TestCase):
         self.assertNotIn("C999", res["answer"])
         self.assertIn("台積電 TSMC 2025", res["answer"])
 
+    def test_auto_model_fallback_on_429(self):
+        calls = []
+
+        class _FakeModels:
+            def generate_content(self, model, contents, config=None):
+                calls.append(model)
+                if model in ("gemini-4-hydrogen", "gemini-3.8-flash"):
+                    raise RuntimeError("429 RESOURCE_EXHAUSTED")
+                return type("Resp", (), {"text": '{"scope_1_2_emissions": "100 tCO2e", "evidence": "ok"}'})()
+
+        class _FakeClient:
+            models = _FakeModels()
+
+        gw = ExternalLLMGateway(api_key="fake-key", model="gemini-4-hydrogen", retry_base=0.01)
+        gw._client = _FakeClient()
+        res = gw.call_llm("範疇一+二排放量 100 tCO2e")
+        self.assertEqual(res["scope_1_2_emissions"], "100 tCO2e")
+        self.assertEqual(gw.model, "gemini-3.5-flash-lite")
+        self.assertEqual(calls, ["gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.5-flash-lite"])
+
 
 if __name__ == "__main__":
     unittest.main()

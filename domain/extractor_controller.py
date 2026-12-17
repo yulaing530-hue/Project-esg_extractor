@@ -343,14 +343,24 @@ class ESGExtractorController:
         )
         self.logger.info(operator_code, "INGEST_DONE", f"report_id={report_id} status={status}")
 
+        err_joined = " ".join(llm_errors)
+        if any(k in err_joined for k in ("429", "RESOURCE_EXHAUSTED", "額度", "上限")):
+            failed_msg = "AI 模型呼叫額度已滿，請於左側「進階設定」切換其他模型或貼上備用金鑰後重試（已先建立待補正任務）。"
+        elif any(k in err_joined for k in ("401", "403", "API_KEY", "金鑰", "PERMISSION_DENIED")):
+            failed_msg = "API 金鑰無效或權限不足，請檢查左側「進階設定」的金鑰後重試（已先建立待補正任務）。"
+        else:
+            failed_msg = "AI 解析連線失敗，已先建立待補正任務轉交人工確認。"
+
         messages = {
             REPORT_COMPLETED: "所有指標皆通過驗證。",
             REPORT_NEEDS_REVIEW: "部分指標精確度待確認，已建立標註任務列入演算法工程師補正清單。",
-            REPORT_FAILED: "LLM 呼叫失敗或已啟用降級模擬，已建立待補正任務轉交人工確認。",
+            REPORT_FAILED: failed_msg,
         }
+        report_row = self.report_repo.get_report(report_id) if hasattr(self.report_repo, "get_report") else None
         return {
             "status": status,
             "report_id": report_id,
+            "company": report_row["company_name"] if report_row else "",
             "message": messages[status],
             "candidate_pages": total,
             "pages_scanned": scanned,

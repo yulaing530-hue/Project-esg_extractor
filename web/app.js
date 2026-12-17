@@ -145,8 +145,25 @@ function mountShell() {
                         }" />
                       </div>
                       <div>
-                        <label class="block text-xs text-slate-500 mb-1">模型名稱</label>
-                        <input id="sidebar-model" class="field-input text-xs mono" value="${esc(STATE.modelSession)}" />
+                        <label class="block text-xs text-slate-500 mb-1">模型選擇</label>
+                        <select id="sidebar-model" class="field-input text-xs">
+                          ${(() => {
+                            const models = STATE.meta?.available_models?.length
+                              ? STATE.meta.available_models
+                              : [
+                                  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash（推薦・穩定）" },
+                                  { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash Lite（輕量省額度）" },
+                                  { id: "gemini-3-flash-preview", label: "Gemini 3 Flash Preview" },
+                                  { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen（備用）" },
+                                ];
+                            const list = STATE.modelSession && !models.some((m) => m.id === STATE.modelSession)
+                              ? [{ id: STATE.modelSession, label: STATE.modelSession }, ...models]
+                              : models;
+                            return list
+                              .map((m) => `<option value="${esc(m.id)}" ${STATE.modelSession === m.id ? "selected" : ""}>${esc(m.label)}</option>`)
+                              .join("");
+                          })()}
+                        </select>
                       </div>
                     </div>
                   </details>
@@ -199,7 +216,7 @@ function mountShell() {
   }
   const modelEl = document.getElementById("sidebar-model");
   if (modelEl) {
-    modelEl.oninput = () => {
+    modelEl.onchange = () => {
       STATE.modelSession = modelEl.value.trim();
       sessionStorage.setItem("esg_model", STATE.modelSession);
     };
@@ -286,7 +303,10 @@ async function bootstrap() {
   const [meta, demo] = await Promise.all([api("/api/meta"), api("/api/auth/demo-accounts")]);
   STATE.meta = meta;
   STATE.demoAccounts = demo.accounts || [];
-  if (!STATE.modelSession) STATE.modelSession = meta.default_model || "gemini-4-hydrogen";
+  if (!STATE.modelSession || STATE.modelSession === "gemini-4-hydrogen") {
+    STATE.modelSession = meta.default_model || "gemini-3.8-flash";
+    sessionStorage.setItem("esg_model", STATE.modelSession);
+  }
   await render();
 }
 

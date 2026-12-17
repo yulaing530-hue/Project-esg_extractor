@@ -48,6 +48,7 @@ from external import (
     WebFallbackClient,
 )
 from foundation import (
+    AVAILABLE_MODELS,
     METRIC_TYPES,
     ROLE_LABELS,
     ROLE_PERMISSIONS,
@@ -373,6 +374,7 @@ def make_handler(ctx: dict):
                         "role_labels": ROLE_LABELS,
                         "has_env_api_key": bool(cfg.gemini_api_key),
                         "default_model": cfg.gemini_model,
+                        "available_models": AVAILABLE_MODELS,
                         "has_sample_pdf": SAMPLE_PDF_PATH.exists(),
                         "sample_pdf_name": SAMPLE_PDF_PATH.name,
                         "db_engine": "mysql" if ctx["db"].is_mysql else "sqlite",

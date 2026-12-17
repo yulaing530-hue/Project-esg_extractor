@@ -25,7 +25,15 @@ from foundation.carbon_rules import (
     evaluate_greenwashing_flags,
     suggest_rule_from_correction,
 )
-from foundation.config_manager import DEFAULT_DB_URL, DEFAULT_MODEL, UPLOAD_DIR, ConfigManager, load_dotenv
+from foundation.config_manager import (
+    AVAILABLE_MODELS,
+    DEFAULT_DB_URL,
+    DEFAULT_MODEL,
+    FALLBACK_MODELS,
+    UPLOAD_DIR,
+    ConfigManager,
+    load_dotenv,
+)
 from foundation.export_formatter import ExportFormatter, rows_to_csv_bytes, rows_to_json_bytes
 from foundation.logger_service import LoggerService
 from foundation.number_utils import (
@@ -52,9 +60,11 @@ from foundation.number_utils import (
 )
 
 __all__ = [
+    "AVAILABLE_MODELS",
     "ConfigManager",
     "DEFAULT_DB_URL",
     "DEFAULT_MODEL",
+    "FALLBACK_MODELS",
     "UPLOAD_DIR",
     "load_dotenv",
     "LoggerService",

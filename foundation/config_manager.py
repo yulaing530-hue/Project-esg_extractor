@@ -28,11 +28,25 @@ if os.path.isfile("database.env") and not os.environ.get("ESG_DB_URL"):
     load_dotenv("database.env")
 
 
+AVAILABLE_MODELS: list[dict[str, str]] = [
+    {"id": "gemini-3.8-flash", "label": "Gemini 3.8 Flash（推薦・穩定）"},
+    {"id": "gemini-3.5-flash-lite", "label": "Gemini 3.5 Flash Lite（輕量省額度）"},
+    {"id": "gemini-3-flash-preview", "label": "Gemini 3 Flash Preview"},
+    {"id": "gemini-4-hydrogen", "label": "Gemini 4 Hydrogen（備用）"},
+]
+
+FALLBACK_MODELS: tuple[str, ...] = (
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3-flash-preview",
+)
+
+
 class ConfigManager:
     """集中管理系統組態與非功能性門檻參數。"""
 
     def __init__(self) -> None:
-        self.gemini_model: str = os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen")
+        self.gemini_model: str = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
         self.upload_dir: str = os.environ.get("ESG_UPLOAD_DIR", "uploads")
         self.max_pages: int = int(os.environ.get("ESG_MAX_PAGES", "25"))
         self.request_interval: float = float(os.environ.get("ESG_REQUEST_INTERVAL", "4"))
@@ -65,6 +79,6 @@ class ConfigManager:
         return re.sub(r"//([^:/]+):[^@]+@", r"//\1:****@", url)
 
 
-DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "gemini-4-hydrogen")
+DEFAULT_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
 DEFAULT_DB_URL = ConfigManager().db_url
 UPLOAD_DIR = os.environ.get("ESG_UPLOAD_DIR", "uploads")

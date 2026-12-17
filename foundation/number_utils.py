@@ -30,6 +30,7 @@ STATUS_LABELS: dict[str, str] = {
     STATUS_VALIDATED: "已驗證",
     STATUS_NEEDS_REVIEW: "精確度待確認",
     STATUS_CORRECTED: "人工補正",
+    "FAILED": "解析失敗",
 }
 
 REPORT_PROCESSING = "PROCESSING"

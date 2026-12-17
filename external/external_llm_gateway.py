@@ -10,7 +10,7 @@ import time
 from typing import Callable
 
 from external.api_quota_monitor import APIQuotaMonitor
-from foundation.config_manager import DEFAULT_MODEL
+from foundation.config_manager import DEFAULT_MODEL, FALLBACK_MODELS
 from foundation.number_utils import METRIC_TYPES, NONE_VALUE
 
 
@@ -142,7 +142,14 @@ class ExternalLLMGateway:
             for k in (*METRIC_TYPES, "evidence")
         }
 
-    def _call_gemini(self, page_text: str, language: str = "zh-TW") -> dict:
+    def _candidate_models(self) -> list[str]:
+        seen = [self.model] if self.model else []
+        for m in FALLBACK_MODELS:
+            if m not in seen:
+                seen.append(m)
+        return seen or [DEFAULT_MODEL]
+
+    def _generate_json_with_fallback(self, contents, temperature: float = 0.0) -> dict | list:
         if not self.api_key:
             raise LLMError("缺少 GEMINI_API_KEY")
         from google import genai
@@ -151,24 +158,39 @@ class ExternalLLMGateway:
         if self._client is None:
             self._client = genai.Client(api_key=self.api_key)
 
-        for attempt in range(self.max_retries):
-            try:
-                self.quota_monitor.record_call(1)
-                resp = self._client.models.generate_content(
-                    model=self.model,
-                    contents=build_prompt(page_text, self.max_chars, language=language),
-                    config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.0),
-                )
-                return json.loads(resp.text)
-            except json.JSONDecodeError as e:
-                raise LLMError(f"模型回傳非 JSON：{e}") from e
-            except Exception as e:
-                msg = str(e)
-                if ("429" in msg or "RESOURCE_EXHAUSTED" in msg) and attempt < self.max_retries - 1:
-                    time.sleep(self.retry_base * 2 ** attempt)
-                    continue
-                raise LLMError(msg) from e
-        raise LLMError("超過重試次數")
+        candidates = self._candidate_models()
+        last_err = "超過重試次數"
+        for idx, candidate in enumerate(candidates):
+            attempts = 2 if (idx == len(candidates) - 1 and self.max_retries > 1) else 1
+            for attempt in range(attempts):
+                try:
+                    self.quota_monitor.record_call(1)
+                    resp = self._client.models.generate_content(
+                        model=candidate,
+                        contents=contents,
+                        config=types.GenerateContentConfig(response_mime_type="application/json", temperature=temperature),
+                    )
+                    self.model = candidate
+                    return json.loads(resp.text)
+                except json.JSONDecodeError as e:
+                    raise LLMError(f"模型回傳非 JSON：{e}") from e
+                except Exception as e:
+                    msg = str(e)
+                    last_err = msg
+                    is_fallback_err = any(tok in msg for tok in ("429", "RESOURCE_EXHAUSTED", "404", "NOT_FOUND"))
+                    if is_fallback_err and idx < len(candidates) - 1:
+                        break
+                    if ("429" in msg or "RESOURCE_EXHAUSTED" in msg) and attempt < attempts - 1:
+                        time.sleep(min(self.retry_base, 2.0))
+                        continue
+                    raise LLMError(msg) from e
+        raise LLMError(last_err)
+
+    def _call_gemini(self, page_text: str, language: str = "zh-TW") -> dict:
+        return self._generate_json_with_fallback(
+            build_prompt(page_text, self.max_chars, language=language),
+            temperature=0.0,
+        )
 
     def call_llm_vision(self, image_bytes: bytes, mime_type: str = "image/png", language: str = "zh-TW") -> dict:
         if self.quota_monitor.fallback_simulation_mode and self.vision_fn is None:
@@ -209,21 +231,7 @@ class ExternalLLMGateway:
         if self.qa_fn is not None:
             raw = self.qa_fn(question, context_items)
         else:
-            if not self.api_key:
-                raise LLMError("缺少 GEMINI_API_KEY")
-            from google import genai
-            from google.genai import types
-
-            if self._client is None:
-                self._client = genai.Client(api_key=self.api_key)
-            prompt = build_qa_prompt(question, context_items)
-            self.quota_monitor.record_call(1)
-            resp = self._client.models.generate_content(
-                model=self.model,
-                contents=prompt,
-                config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.1),
-            )
-            raw = json.loads(resp.text)
+            raw = self._generate_json_with_fallback(build_qa_prompt(question, context_items), temperature=0.1)
 
         if not isinstance(raw, dict):
             raise LLMError("問答回傳格式不正確")
@@ -233,30 +241,7 @@ class ExternalLLMGateway:
         }
 
     def _call_gemini_vision(self, image_bytes: bytes, mime_type: str, prompt: str) -> dict:
-        if not self.api_key:
-            raise LLMError("缺少 GEMINI_API_KEY")
-        from google import genai
         from google.genai import types
 
-        if self._client is None:
-            self._client = genai.Client(api_key=self.api_key)
-
-        for attempt in range(self.max_retries):
-            try:
-                self.quota_monitor.record_call(1)
-                part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type or "image/png")
-                resp = self._client.models.generate_content(
-                    model=self.model,
-                    contents=[prompt, part],
-                    config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.0),
-                )
-                return json.loads(resp.text)
-            except json.JSONDecodeError as e:
-                raise LLMError(f"模型回傳非 JSON：{e}") from e
-            except Exception as e:
-                msg = str(e)
-                if ("429" in msg or "RESOURCE_EXHAUSTED" in msg) and attempt < self.max_retries - 1:
-                    time.sleep(self.retry_base * 2 ** attempt)
-                    continue
-                raise LLMError(msg) from e
-        raise LLMError("超過重試次數")
+        part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type or "image/png")
+        return self._generate_json_with_fallback([prompt, part], temperature=0.0)
