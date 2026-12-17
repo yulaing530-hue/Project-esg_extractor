@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from typing import Callable
 
@@ -66,6 +67,64 @@ def build_bill_prompt() -> str:
 """
 
 
+def build_search_prompt(company: str, year: int, language: str = "zh-TW") -> str:
+    lang_hint = "繁體中文" if language == "zh-TW" else "English"
+    return f"""你是台灣企業永續 (ESG) 與碳盤查稽核員。請使用 Google Search 查證「{company}」{year} 年（或最近期對應年度）官方永續報告書、公開資訊觀測站或環境部公開資料。
+
+【嚴格規則】
+1. 只輸出單一 JSON 物件，不得有任何額外文字。
+2. 找不到確切公開實績數字的指標，一律填 "{NONE_VALUE}"；嚴禁自行推算或編造。
+3. scope_1_2_emissions：公司自身營運範疇一與範疇二的絕對排放量（含單位，如「12,776,800 公噸CO2e」或「1,724,621 tCO2e」），不得含範疇三。
+4. water_recycling_rate：製程用水回收率百分比（如「88.1%」）；無廠房或未揭露填 "{NONE_VALUE}"。
+5. renewable_energy_ratio：再生能源（綠電）使用比例百分比（如「14.1%」）。
+6. waste_recycling_rate：廢棄物回收再利用率百分比（如「97.0%」）。
+7. electricity_consumption：總用電量實績（含單位，如「25,550,000 MWh」或「5,767 MWh」）。
+8. pdf_candidates：若搜尋結果中有該公司官方永續報告書或 ESG 報告的 PDF 下載連結（以 .pdf 結尾或明確下載連結），列出最多 5 筆。
+9. 請使用 {lang_hint} 撰寫 evidence 摘要並附上查證來源說明。
+
+【輸出格式】
+{{
+    "company_official_name": "<公司正式簡稱，如 台積電 TSMC>",
+    "stock_code": "<股票代號，若無則空字串>",
+    "sector": "<產業別，如 半導體製造 / IC 設計 / 電子代工>",
+    "report_year": {year},
+    "scope_1_2_emissions": "<值或 {NONE_VALUE}>",
+    "water_recycling_rate": "<值或 {NONE_VALUE}>",
+    "renewable_energy_ratio": "<值或 {NONE_VALUE}>",
+    "waste_recycling_rate": "<值或 {NONE_VALUE}>",
+    "electricity_consumption": "<值或 {NONE_VALUE}>",
+    "evidence": "<附數字與來源說明的查證摘要>",
+    "pdf_candidates": [
+        {{"title": "<PDF 標題>", "url": "https://..."}}
+    ]
+}}
+"""
+
+
+def _extract_json_object(text: str) -> dict:
+    """從可能包有 Markdown code fence 或前後說明文字的模型輸出中安全解析 JSON 物件。"""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        raise LLMError("模型未回傳任何文字")
+    fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, re.DOTALL | re.IGNORECASE)
+    if fenced:
+        cleaned = fenced.group(1).strip()
+    else:
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+        if start != -1 and end > start:
+            cleaned = cleaned[start : end + 1]
+    try:
+        parsed = json.loads(cleaned)
+    except json.JSONDecodeError as e:
+        raise LLMError(f"模型搜尋結果非有效 JSON：{e}") from e
+    if isinstance(parsed, list):
+        parsed = parsed[0] if parsed and isinstance(parsed[0], dict) else {}
+    if not isinstance(parsed, dict):
+        raise LLMError(f"搜尋結果格式錯誤：{type(parsed).__name__}")
+    return parsed
+
+
 def build_qa_prompt(question: str, context_items: list[dict]) -> str:
     ctx_lines = []
     for item in context_items:
@@ -100,10 +159,12 @@ class ExternalLLMGateway:
         quota_monitor: APIQuotaMonitor | None = None,
         vision_fn: Callable[[bytes, str], dict] | None = None,
         qa_fn: Callable[[str, list[dict]], dict] | None = None,
+        search_fn: Callable[[str, int, str], dict] | None = None,
     ) -> None:
         self.llm_fn = llm_fn
         self.vision_fn = vision_fn
         self.qa_fn = qa_fn
+        self.search_fn = search_fn
         self.api_key = api_key if api_key is not None else os.environ.get("GEMINI_API_KEY", "")
         self.model = model or DEFAULT_MODEL
         self.max_chars = max_chars
@@ -122,6 +183,7 @@ class ExternalLLMGateway:
             self.llm_fn is not None
             or self.vision_fn is not None
             or self.qa_fn is not None
+            or self.search_fn is not None
             or bool(self.api_key)
             or self.quota_monitor.fallback_simulation_mode
         )
@@ -231,6 +293,106 @@ class ExternalLLMGateway:
             "answer": str(raw.get("answer") or "").strip(),
             "citation_ids": [str(c).strip() for c in (raw.get("citation_ids") or []) if str(c).strip()],
         }
+
+    def search_esg_report(self, company: str, year: int, language: str = "zh-TW") -> dict:
+        """透過 Gemini Google Search Grounding 線上搜尋並查證指定企業與年度之 ESG 指標與 PDF 候選連結。"""
+        if self.quota_monitor.fallback_simulation_mode and self.search_fn is None:
+            raise LLMError("目前已啟用降級模擬模式（章程 A8），不呼叫雲端 Gemini 搜尋服務。")
+        if self.search_fn is None and self.quota_monitor.is_over_quota():
+            raise LLMError("API 呼叫次數已達上限，無法執行線上自動搜尋（章程 A8）。")
+
+        sources: list[dict] = []
+        if self.search_fn is not None:
+            raw = self.search_fn(company, year, language)
+            if not isinstance(raw, dict):
+                raise LLMError("搜尋回傳格式不正確")
+            sources = [
+                {"title": str(s.get("title") or "").strip(), "url": str(s.get("url") or "").strip()}
+                for s in (raw.get("sources") or [])
+                if isinstance(s, dict) and str(s.get("url") or "").startswith(("http://", "https://"))
+            ][:8]
+        else:
+            if not self.api_key:
+                raise LLMError("缺少 GEMINI_API_KEY")
+            from google import genai
+            from google.genai import types
+
+            if self._client is None:
+                self._client = genai.Client(api_key=self.api_key)
+
+            prompt = build_search_prompt(company, year, language=language)
+            raw = None
+            last_exc: Exception | None = None
+            for attempt in range(self.max_retries):
+                try:
+                    self.quota_monitor.record_call(1)
+                    resp = self._client.models.generate_content(
+                        model=self.model,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            tools=[types.Tool(google_search=types.GoogleSearch())],
+                            temperature=0.0,
+                        ),
+                    )
+                    raw = _extract_json_object(resp.text or "")
+                    seen_urls: set[str] = set()
+                    cands = getattr(resp, "candidates", None) or []
+                    if cands:
+                        gm = getattr(cands[0], "grounding_metadata", None)
+                        chunks = getattr(gm, "grounding_chunks", None) or []
+                        for ch in chunks:
+                            web = getattr(ch, "web", None)
+                            uri = str(getattr(web, "uri", "") or "").strip() if web else ""
+                            title = str(getattr(web, "title", "") or "").strip() if web else ""
+                            if uri.startswith(("http://", "https://")) and uri not in seen_urls:
+                                seen_urls.add(uri)
+                                sources.append({"title": title or uri, "url": uri})
+                                if len(sources) >= 8:
+                                    break
+                    break
+                except LLMError:
+                    raise
+                except Exception as e:
+                    last_exc = e
+                    msg = str(e)
+                    if ("429" in msg or "RESOURCE_EXHAUSTED" in msg) and attempt < self.max_retries - 1:
+                        time.sleep(self.retry_base * 2 ** attempt)
+                        continue
+                    raise LLMError(msg) from e
+            if raw is None:
+                raise LLMError(str(last_exc) if last_exc else "搜尋失敗")
+
+        pdf_candidates: list[dict] = []
+        seen_pdfs: set[str] = set()
+        for item in raw.get("pdf_candidates") or []:
+            if not isinstance(item, dict):
+                continue
+            u = str(item.get("url") or "").strip()
+            t = str(item.get("title") or "").strip()
+            if u.startswith(("http://", "https://")) and u not in seen_pdfs:
+                seen_pdfs.add(u)
+                pdf_candidates.append({"title": t or u, "url": u})
+        for s in sources:
+            u = s["url"]
+            if ".pdf" in u.lower() and u not in seen_pdfs:
+                seen_pdfs.add(u)
+                pdf_candidates.append({"title": s["title"], "url": u})
+
+        result = {
+            k: (str(raw.get(k)).strip() if raw.get(k) not in (None, "") else NONE_VALUE)
+            for k in METRIC_TYPES
+        }
+        result["company_official_name"] = str(raw.get("company_official_name") or company).strip()
+        result["stock_code"] = str(raw.get("stock_code") or "").strip()
+        result["sector"] = str(raw.get("sector") or "半導體產業").strip()
+        try:
+            result["report_year"] = int(raw.get("report_year") or year)
+        except (TypeError, ValueError):
+            result["report_year"] = int(year)
+        result["evidence"] = str(raw.get("evidence") or NONE_VALUE).strip()
+        result["sources"] = sources
+        result["pdf_candidates"] = pdf_candidates[:5]
+        return result
 
     def _call_gemini_vision(self, image_bytes: bytes, mime_type: str, prompt: str) -> dict:
         if not self.api_key:
