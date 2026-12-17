@@ -48,7 +48,9 @@ export async function api(path, opts = {}) {
         window.dispatchEvent(new CustomEvent("esg:session-expired"));
       }
     }
-    throw new Error((data && data.error) || `HTTP ${resp.status}`);
+    const err = new Error((data && data.error) || `HTTP ${resp.status}`);
+    err.status = resp.status;
+    throw err;
   }
   return data;
 }

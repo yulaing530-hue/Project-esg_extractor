@@ -244,17 +244,22 @@ async function renderActiveView() {
     btn.classList.toggle("active", btn.dataset.view === STATE.activeView);
   });
 
-  if (STATE.activeView === "compare") await renderCompareView();
-  else if (STATE.activeView === "sandbox") await renderSandboxView();
-  else if (STATE.activeView === "bills") await renderBillsView();
-  else if (STATE.activeView === "qa") await renderQAView();
-  else if (STATE.activeView === "upload") await renderUploadView();
-  else if (STATE.activeView === "query") await renderQueryView();
-  else if (STATE.activeView === "download") renderDownloadView();
-  else if (STATE.activeView === "engineer") await renderEngineerView();
-  else if (STATE.activeView === "rules") await renderRulesView();
-  else if (STATE.activeView === "supervisor") await renderSupervisorView();
-  else if (STATE.activeView === "logs") await renderLogsView();
+  try {
+    if (STATE.activeView === "compare") await renderCompareView();
+    else if (STATE.activeView === "sandbox") await renderSandboxView();
+    else if (STATE.activeView === "bills") await renderBillsView();
+    else if (STATE.activeView === "qa") await renderQAView();
+    else if (STATE.activeView === "upload") await renderUploadView();
+    else if (STATE.activeView === "query") await renderQueryView();
+    else if (STATE.activeView === "download") renderDownloadView();
+    else if (STATE.activeView === "engineer") await renderEngineerView();
+    else if (STATE.activeView === "rules") await renderRulesView();
+    else if (STATE.activeView === "supervisor") await renderSupervisorView();
+    else if (STATE.activeView === "logs") await renderLogsView();
+  } catch (err) {
+    if (err?.status === 401) return;
+    throw err;
+  }
 }
 
 async function render() {
@@ -311,5 +316,11 @@ async function bootstrap() {
 }
 
 bootstrap().catch((err) => {
+  if (err?.status === 401) {
+    clearSession();
+    window.location.hash = "";
+    render();
+    return;
+  }
   document.getElementById("app").innerHTML = `<div class="p-8 text-sm text-rose-700">系統初始化失敗：${esc(err.message)}</div>`;
 });
