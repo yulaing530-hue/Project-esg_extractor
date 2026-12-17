@@ -298,12 +298,7 @@ def make_handler(ctx: dict):
                 audit_repo=ctx["audit_repo"],
                 file_dao=ctx["file_dao"],
                 pdf_service=PDFParserService(),
-                llm_gateway=ExternalLLMGateway(
-                    api_key=eff_key,
-                    model=eff_model,
-                    quota_monitor=ctx["quota"],
-                    search_fn=ctx.get("search_fn"),
-                ),
+                llm_gateway=ExternalLLMGateway(api_key=eff_key, model=eff_model, quota_monitor=ctx["quota"]),
                 web_fallback_client=WebFallbackClient(),
                 quota_monitor=ctx["quota"],
             )
@@ -866,109 +861,6 @@ def make_handler(ctx: dict):
                         ctx["jobs"].fail(job_id, str(exc))
 
                 threading.Thread(target=_worker, daemon=True).start()
-                self._send_json(202, {"job_id": job_id, "status": "RUNNING"})
-                return
-
-            if path == "/api/reports/auto-crawl":
-                user = self._require_permission("ESG-02")
-                if not user:
-                    return
-                ctrl, api_key = self._build_extractor(body.get("api_key") or "", body.get("model") or "")
-                if not api_key and not ctx.get("search_fn") and not ctx["quota"].fallback_simulation_mode:
-                    raise ValueError("缺少 GEMINI_API_KEY")
-                company = (body.get("company") or "").strip()
-                year = _parse_int(body.get("year"), 0, "報告年度")
-                if not company or year < 2000 or year > 2100:
-                    raise ValueError("請填寫有效的企業名稱與報告年度（2000–2100）")
-                language = body.get("language") or "zh-TW"
-                force = bool(body.get("force", True))
-                is_async = bool(body.get("async")) or (qs.get("async") or [""])[0].lower() == "true"
-
-                if not is_async:
-                    res = ctrl.auto_crawl_esg(
-                        company=company,
-                        year=year,
-                        language=language,
-                        uploaded_by=user["operator_code"],
-                        force=force,
-                    )
-                    res["quota"] = ctx["quota"].get_status()
-                    self._send_json(200, res)
-                    return
-
-                job_id = ctx["jobs"].create(user["operator_code"])
-
-                def _crawl_worker() -> None:
-                    try:
-                        res = ctrl.auto_crawl_esg(
-                            company=company,
-                            year=year,
-                            language=language,
-                            uploaded_by=user["operator_code"],
-                            force=force,
-                            progress=lambda d, t, m: ctx["jobs"].update_progress(job_id, d, t, m),
-                        )
-                        res["quota"] = ctx["quota"].get_status()
-                        ctx["jobs"].complete(job_id, res)
-                    except Exception as exc:
-                        ctx["jobs"].fail(job_id, str(exc))
-
-                threading.Thread(target=_crawl_worker, daemon=True).start()
-                self._send_json(202, {"job_id": job_id, "status": "RUNNING"})
-                return
-
-            if path == "/api/reports/fetch-pdf":
-                user = self._require_permission("ESG-02")
-                if not user:
-                    return
-                pdf_url = (body.get("url") or "").strip()
-                WebFallbackClient.validate_public_url(pdf_url)
-                company = (body.get("company") or "").strip()
-                year = _parse_int(body.get("year"), 0, "報告年度")
-                if not company or year < 2000 or year > 2100:
-                    raise ValueError("請填寫有效的企業名稱與報告年度（2000–2100）")
-                language = body.get("language") or "zh-TW"
-                force = bool(body.get("force", True))
-                vision_fallback = bool(body.get("vision_fallback", True))
-                is_async = bool(body.get("async")) or (qs.get("async") or [""])[0].lower() == "true"
-                ctrl, api_key = self._build_extractor(body.get("api_key") or "", body.get("model") or "")
-                if not api_key and not ctx["quota"].fallback_simulation_mode:
-                    raise ValueError("缺少 GEMINI_API_KEY")
-
-                if not is_async:
-                    res = ctrl.ingest_pdf_from_url(
-                        pdf_url=pdf_url,
-                        company=company,
-                        year=year,
-                        language=language,
-                        uploaded_by=user["operator_code"],
-                        force=force,
-                        vision_fallback=vision_fallback,
-                    )
-                    res["quota"] = ctx["quota"].get_status()
-                    self._send_json(200, res)
-                    return
-
-                job_id = ctx["jobs"].create(user["operator_code"])
-
-                def _fetch_worker() -> None:
-                    try:
-                        res = ctrl.ingest_pdf_from_url(
-                            pdf_url=pdf_url,
-                            company=company,
-                            year=year,
-                            language=language,
-                            uploaded_by=user["operator_code"],
-                            force=force,
-                            vision_fallback=vision_fallback,
-                            progress=lambda d, t, m: ctx["jobs"].update_progress(job_id, d, t, m),
-                        )
-                        res["quota"] = ctx["quota"].get_status()
-                        ctx["jobs"].complete(job_id, res)
-                    except Exception as exc:
-                        ctx["jobs"].fail(job_id, str(exc))
-
-                threading.Thread(target=_fetch_worker, daemon=True).start()
                 self._send_json(202, {"job_id": job_id, "status": "RUNNING"})
                 return
 

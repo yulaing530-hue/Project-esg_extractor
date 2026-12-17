@@ -17,9 +17,6 @@ function renderIngestResult() {
   }
   const metrics = res.metrics || [];
   const metricNames = STATE.meta?.metric_types || {};
-  const sources = res.sources || [];
-  const pdfCands = res.pdf_candidates || [];
-
   box.innerHTML = `
     <div class="clean-card p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
@@ -39,89 +36,15 @@ function renderIngestResult() {
               <div class="text-base font-bold text-slate-900 mono mt-1">${esc(row ? row.value : "無")}</div>
               <div class="mt-2 flex items-center justify-between">
                 ${row ? statusBadge(row.status) : ""}
-                <span class="text-[11px] text-slate-500 mono">${row?.page_num ? `p.${row.page_num}` : "公開查證"}</span>
+                <span class="text-[11px] text-slate-500 mono">p.${row?.page_num || "—"}</span>
               </div>
             </div>
           `;
           })
           .join("")}
       </div>
-      ${
-        pdfCands.length
-          ? `<div class="border-t border-slate-200 pt-3 space-y-2">
-              <div class="text-xs font-bold text-slate-800">偵測到官方 PDF 報告書候選（可一鍵安全下載並執行原頁亮框解析）</div>
-              <div class="space-y-1.5">
-                ${pdfCands
-                  .map(
-                    (c, idx) => `
-                  <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded px-3 py-2 text-xs">
-                    <a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer" class="text-teal-700 hover:underline truncate max-w-xl" title="${esc(c.url)}">${esc(c.title || c.url)}</a>
-                    <button type="button" class="btn-secondary text-xs py-1 px-2.5 cand-fetch-pdf-btn" data-idx="${idx}">下載並解析 PDF</button>
-                  </div>`
-                  )
-                  .join("")}
-              </div>
-            </div>`
-          : ""
-      }
-      ${
-        sources.length
-          ? `<div class="border-t border-slate-200 pt-3 space-y-1.5">
-              <div class="text-xs font-bold text-slate-700">線上查證來源連結</div>
-              <ul class="list-disc pl-5 space-y-1 text-xs text-slate-600">
-                ${sources
-                  .map(
-                    (s) =>
-                      `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" class="text-teal-700 hover:underline break-all">${esc(s.title || s.url)}</a></li>`
-                  )
-                  .join("")}
-              </ul>
-            </div>`
-          : ""
-      }
     </div>
   `;
-
-  box.querySelectorAll(".cand-fetch-pdf-btn").forEach((btn) => {
-    btn.onclick = async () => {
-      const cand = pdfCands[Number(btn.dataset.idx)];
-      if (!cand) return;
-      const company = res.company_name || document.getElementById("ac-company")?.value?.trim() || "";
-      const year = Number(res.year || document.getElementById("ac-year")?.value || 2024);
-      const language = document.getElementById("ac-lang")?.value || "zh-TW";
-      const urlInput = document.getElementById("ac-pdf-url");
-      if (urlInput) urlInput.value = cand.url;
-      btn.disabled = true;
-      btn.textContent = "下載解析中...";
-      try {
-        const jobRes = await api("/api/reports/fetch-pdf?async=true", {
-          method: "POST",
-          body: {
-            url: cand.url,
-            company,
-            year,
-            language,
-            force: true,
-            vision_fallback: true,
-            async: true,
-            api_key: STATE.apiKeySession,
-            model: STATE.modelSession,
-          },
-        });
-        if (jobRes.job_id) {
-          await pollJob(jobRes.job_id);
-        } else {
-          STATE.lastIngest = jobRes;
-          STATE.comparisonRows = null;
-          renderIngestResult();
-        }
-      } catch (err) {
-        toast(err.message, "error");
-        btn.disabled = false;
-        btn.textContent = "下載並解析 PDF";
-      }
-    };
-  });
 }
 
 async function pollJob(jobId) {
@@ -187,44 +110,6 @@ export async function renderUploadView() {
         <input id="sim-fallback-chk" type="checkbox" class="accent-teal-700 w-4 h-4" ${quota.fallback_simulation_mode ? "checked" : ""} />
         模擬本地開源模型降級模式
       </label>
-    </div>
-
-    <div class="clean-card p-5 mb-5 space-y-4 border-teal-200 bg-teal-50/30">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 class="text-sm font-bold text-slate-900">線上自動搜尋與擷取 ESG 報告書（路線 2）</h3>
-          <p class="text-xs text-slate-600 mt-0.5">輸入公司名稱（或股票代號）與年度，自動搜尋官方永續報告與公開資料庫並寫入 5 項指標；若有官方 PDF 連結可一鍵安全下載做原頁亮框溯源。</p>
-        </div>
-        <span class="badge badge-ok">Google Search Grounding</span>
-      </div>
-      <form id="auto-crawl-form" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-        <div class="sm:col-span-5">
-          <label class="block text-xs font-semibold text-slate-700 mb-1">企業名稱或股票代號</label>
-          <input id="ac-company" class="field-input text-xs" placeholder="例：鴻海 2317、華碩、台達電" required />
-        </div>
-        <div class="sm:col-span-2">
-          <label class="block text-xs font-semibold text-slate-700 mb-1">報告年度</label>
-          <input id="ac-year" type="number" class="field-input text-xs mono" value="2024" min="2000" max="2100" required />
-        </div>
-        <div class="sm:col-span-2">
-          <label class="block text-xs font-semibold text-slate-700 mb-1">報告語系</label>
-          <select id="ac-lang" class="field-input text-xs">
-            <option value="zh-TW">繁體中文</option>
-            <option value="en">English</option>
-          </select>
-        </div>
-        <div class="sm:col-span-3">
-          <button id="ac-submit-btn" type="submit" class="btn-primary w-full text-xs">自動搜尋並萃取指標</button>
-        </div>
-      </form>
-      <form id="fetch-pdf-form" class="pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
-        <div class="sm:col-span-9">
-          <input id="ac-pdf-url" type="url" class="field-input text-xs mono" placeholder="或直接貼上官方永續報告書 PDF 下載網址（https://...pdf，限 30 MB 內）" />
-        </div>
-        <div class="sm:col-span-3">
-          <button id="ac-pdf-btn" type="submit" class="btn-secondary w-full text-xs">安全下載並解析 PDF</button>
-        </div>
-      </form>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
@@ -475,89 +360,6 @@ export async function renderUploadView() {
       toast(err.message, "error");
     } finally {
       btn.disabled = false;
-    }
-  };
-
-  document.getElementById("auto-crawl-form").onsubmit = async (e) => {
-    e.preventDefault();
-    const btn = document.getElementById("ac-submit-btn");
-    const company = document.getElementById("ac-company").value.trim();
-    const year = Number(document.getElementById("ac-year").value);
-    const language = document.getElementById("ac-lang").value;
-    if (!company || !year) {
-      toast("請填寫企業名稱與報告年度", "warn");
-      return;
-    }
-    btn.disabled = true;
-    btn.textContent = "線上搜尋查證中...";
-    try {
-      const res = await api("/api/reports/auto-crawl?async=true", {
-        method: "POST",
-        body: {
-          company,
-          year,
-          language,
-          force: true,
-          async: true,
-          api_key: STATE.apiKeySession,
-          model: STATE.modelSession,
-        },
-      });
-      if (res.job_id) {
-        await pollJob(res.job_id);
-      } else {
-        STATE.lastIngest = res;
-        STATE.comparisonRows = null;
-        renderIngestResult();
-      }
-    } catch (err) {
-      toast(err.message, "error");
-    } finally {
-      btn.disabled = false;
-      btn.textContent = "自動搜尋並萃取指標";
-    }
-  };
-
-  document.getElementById("fetch-pdf-form").onsubmit = async (e) => {
-    e.preventDefault();
-    const btn = document.getElementById("ac-pdf-btn");
-    const url = document.getElementById("ac-pdf-url").value.trim();
-    const company = document.getElementById("ac-company").value.trim();
-    const year = Number(document.getElementById("ac-year").value);
-    const language = document.getElementById("ac-lang").value;
-    if (!url || !company || !year) {
-      toast("請填寫企業名稱、年度與官方 PDF 網址", "warn");
-      return;
-    }
-    btn.disabled = true;
-    btn.textContent = "安全下載解析中...";
-    try {
-      const res = await api("/api/reports/fetch-pdf?async=true", {
-        method: "POST",
-        body: {
-          url,
-          company,
-          year,
-          language,
-          force: true,
-          vision_fallback: true,
-          async: true,
-          api_key: STATE.apiKeySession,
-          model: STATE.modelSession,
-        },
-      });
-      if (res.job_id) {
-        await pollJob(res.job_id);
-      } else {
-        STATE.lastIngest = res;
-        STATE.comparisonRows = null;
-        renderIngestResult();
-      }
-    } catch (err) {
-      toast(err.message, "error");
-    } finally {
-      btn.disabled = false;
-      btn.textContent = "安全下載並解析 PDF";
     }
   };
 
