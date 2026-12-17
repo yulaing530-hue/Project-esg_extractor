@@ -140,8 +140,8 @@ export async function renderBillsView() {
   root.innerHTML = `
     <div class="clean-card p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-xl font-bold text-slate-900">單據多模態碳盤查與報銷稽核系統</h1>
-        <p class="text-xs text-slate-500 mt-1">支援多檔拖放批次辨識水電／油單／高鐵票根，換算 ISO 14064-1 碳排並提供主管異常覆核與憑證預覽</p>
+        <h1 class="text-xl font-bold text-slate-900">單據碳盤查與稽核</h1>
+        <p class="text-xs text-slate-500 mt-1">上傳水電、油單或高鐵票根，自動換算碳排並檢查異常</p>
       </div>
       ${canExport ? `<button id="bills-export-btn" class="btn-primary text-xs">匯出 ISO 14064-1 盤查清冊 (CSV)</button>` : `<span class="badge badge-neutral">唯讀瀏覽模式</span>`}
     </div>
@@ -166,7 +166,7 @@ export async function renderBillsView() {
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
       <form id="bill-vision-form" class="lg:col-span-5 clean-card p-5 space-y-3">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-sm font-bold text-slate-900">多檔單據影像 / PDF 批次辨識</h3>
+          <h3 class="text-sm font-bold text-slate-900">上傳單據辨識</h3>
           <div class="flex items-center gap-2">
             <span class="text-[11px] text-slate-500 mono" id="queue-count-label">佇列 0 檔</span>
             <button type="button" id="queue-clear-btn" class="btn-secondary text-[11px] py-0.5 px-2 text-rose-700 hidden">清空佇列</button>
@@ -186,16 +186,16 @@ export async function renderBillsView() {
             <option value="2023">2023 係數 (0.495)</option>
           </select>
         </div>
-        <button id="bv-submit-btn" type="submit" class="btn-primary w-full">執行批次 Vision 辨識並入庫稽核</button>
+        <button id="bv-submit-btn" type="submit" class="btn-primary w-full">開始辨識並登錄</button>
       </form>
 
       <form id="bill-manual-form" class="lg:col-span-7 clean-card p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-bold text-slate-900">快速建單與異常測試演練</h3>
+          <h3 class="text-sm font-bold text-slate-900">手動登錄單據</h3>
           <div class="flex flex-wrap gap-2">
-            <button type="button" id="preset-normal" class="btn-secondary text-xs py-1 px-2.5">範例：正常電費</button>
-            <button type="button" id="preset-dup" class="btn-secondary text-xs py-1 px-2.5 text-rose-700">範例：重複發票</button>
-            <button type="button" id="preset-spike" class="btn-secondary text-xs py-1 px-2.5 text-amber-700">範例：用電暴衝</button>
+            <button type="button" id="preset-normal" class="btn-secondary text-xs py-1 px-2.5">代入正常電費</button>
+            <button type="button" id="preset-dup" class="btn-secondary text-xs py-1 px-2.5 text-rose-700">代入重複發票</button>
+            <button type="button" id="preset-spike" class="btn-secondary text-xs py-1 px-2.5 text-amber-700">代入異常高用量</button>
           </div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">

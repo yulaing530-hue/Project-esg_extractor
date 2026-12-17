@@ -46,8 +46,8 @@ export async function renderQueryView() {
   root.innerHTML = `
     <div class="clean-card p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-xl font-bold text-slate-900">企業與 ESG 指標查詢（ESG-01）</h1>
-        <p class="text-xs text-slate-500 mt-1">查詢所有已收錄半導體企業之指標數值、原文佐證與來源頁碼亮框圖</p>
+        <h1 class="text-xl font-bold text-slate-900">ESG 指標查詢</h1>
+        <p class="text-xs text-slate-500 mt-1">篩選各企業年度指標與原文來源</p>
       </div>
     </div>
     <div class="clean-card p-4 mb-5 grid grid-cols-1 sm:grid-cols-4 gap-3">

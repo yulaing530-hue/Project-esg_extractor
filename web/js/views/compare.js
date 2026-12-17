@@ -101,8 +101,8 @@ export async function renderCompareView(forceRefresh = false) {
   root.innerHTML = `
     <div class="clean-card p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-xl font-bold text-slate-900">半導體產業 ESG 指標比較儀表板</h1>
-        <p class="text-xs text-slate-500 mt-1">點擊圖表點位或表格列可檢視單一企業詳細指標，表頭可點擊排序</p>
+        <h1 class="text-xl font-bold text-slate-900">企業 ESG 比較總覽</h1>
+        <p class="text-xs text-slate-500 mt-1">點選圖表或列表可查看企業明細</p>
       </div>
       <span class="text-xs text-slate-500 mono">目前比較 ${rows.length} 家企業</span>
     </div>
@@ -155,7 +155,7 @@ export async function renderCompareView(forceRefresh = false) {
       <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
         <div>
           <h3 class="text-sm font-bold text-slate-900">碳排放量與總用電量關聯分析</h3>
-          <p class="text-xs text-slate-500">氣泡大小代表再生能源使用比例（%），可切換對數尺度展開中小型廠區分布</p>
+          <p class="text-xs text-slate-500">氣泡大小代表再生能源比例</p>
         </div>
         <button id="toggle-log-btn" class="btn-secondary text-xs py-1 px-3">
           ${STATE.compareState.logScale ? "切換為線性尺度" : "切換為對數尺度 (Log)"}

@@ -44,7 +44,7 @@ function riskBadge(level) {
 
 export async function renderSandboxView() {
   const root = document.getElementById("view-root");
-  root.innerHTML = `<div class="clean-card p-8 text-sm text-slate-500">載入 2026 碳費沙盤與漂綠稽核引擎中...</div>`;
+  root.innerHTML = `<div class="clean-card p-8 text-sm text-slate-500">載入碳費試算資料中...</div>`;
 
   const { rate, plan, minRe } = STATE.sandboxState;
   const [feeData, gwData] = await Promise.all([
@@ -62,8 +62,8 @@ export async function renderSandboxView() {
   root.innerHTML = `
     <div class="clean-card p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-xl font-bold text-slate-900">2026 台灣碳費衝擊沙盤與漂綠稽核台</h1>
-        <p class="text-xs text-slate-500 mt-1">模擬環境部 2.5 萬噸起徵門檻、RE100 供應鏈淘汰風險與跨廠漂綠紅旗偵測</p>
+        <h1 class="text-xl font-bold text-slate-900">台灣碳費試算與風險檢核</h1>
+        <p class="text-xs text-slate-500 mt-1">試算碳費費率衝擊與供應鏈綠電達標狀況</p>
       </div>
       <span id="sb-plan-badge" class="badge badge-ok">${esc(feeData.plan_label)}</span>
     </div>
@@ -89,7 +89,7 @@ export async function renderSandboxView() {
         </div>
         <input id="sb-re" type="range" min="0" max="50" step="5" value="${minRe}" class="w-full accent-teal-700" />
         <div class="text-xs text-slate-500 mt-2">
-          低於門檻廠家將標記為「供應鏈淘汰高風險」。
+          低於門檻的企業將標記為未達標
         </div>
       </div>
 
@@ -137,7 +137,7 @@ export async function renderSandboxView() {
 
     <div class="clean-card overflow-hidden mb-5">
       <div class="px-5 py-3.5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
-        <h3 class="text-sm font-bold text-slate-900">漂綠偵測與跨年度基準年稽核報告（Greenwashing Auditor）</h3>
+        <h3 class="text-sm font-bold text-slate-900">異常與漂綠風險檢核</h3>
         <span class="text-xs text-slate-500 mono whitespace-nowrap">高風險 ${gwSummary.high_risk} · 中風險 ${gwSummary.medium_risk} · 綠燈 ${gwSummary.low_risk}</span>
       </div>
       <div class="overflow-x-auto">

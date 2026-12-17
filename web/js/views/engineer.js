@@ -20,7 +20,7 @@ async function loadPagePreview(indicatorId, page, curRow = null) {
     box.classList.add("hidden");
     imgBox.classList.remove("hidden");
     if (curRow && !hasPhysicalPdf(curRow)) {
-      imgBox.innerHTML = `<div class="text-xs text-slate-500 p-4">此筆指標無實體 PDF 檔案（範例或純文字備援資料），請切換上方「純文字」分頁檢視。</div>`;
+      imgBox.innerHTML = `<div class="text-xs text-slate-500 p-4">此筆紀錄未附 PDF 原檔，請切換「純文字」檢視來源摘要</div>`;
       return;
     }
     imgBox.innerHTML = `<div class="text-xs text-slate-500 p-4">渲染第 ${targetPage} 頁螢光亮框圖片中...</div>`;
@@ -41,7 +41,7 @@ async function loadPagePreview(indicatorId, page, curRow = null) {
   box.textContent = `載入第 ${targetPage} 頁原文中...`;
   try {
     const res = await api(`/api/engineer/page-text?indicator_id=${encodeURIComponent(indicatorId)}&page=${targetPage}`);
-    box.textContent = res.text || "（此筆指標無實體 PDF 檔案或該頁無文字內容，可能為 SEED 範例或純文字備援資料）";
+    box.textContent = res.text || "（此筆紀錄未附 PDF 原檔）";
   } catch (err) {
     box.textContent = `原文預覽失敗：${err.message}`;
   }
@@ -68,7 +68,7 @@ export async function renderEngineerView() {
   root.innerHTML = `
     <div class="clean-card p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-xl font-bold text-slate-900">演算法工程師標註與補正工作台（ESG-05）</h1>
+        <h1 class="text-xl font-bold text-slate-900">指標人工覆核與補正</h1>
         <p class="text-xs text-slate-500 mt-1">未結案待補正任務：${data.tasks.length} 筆</p>
       </div>
       <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
@@ -81,10 +81,10 @@ export async function renderEngineerView() {
       sug
         ? `<div class="clean-card p-4 mb-5 border-teal-300 bg-teal-50 flex flex-wrap items-center justify-between gap-3">
             <div class="text-xs text-teal-900">
-              <b>規則反推閉環建議（Data Flywheel）</b>：建議新增 <span class="mono font-bold">${esc(sug.rule_kind)}</span> 詞彙「<b>${esc(sug.pattern)}</b>」至 D3 規則清冊（${esc(sug.description)}）
+              <b>規則優化建議</b>：建議新增 <span class="mono font-bold">${esc(sug.rule_kind)}</span> 詞彙「<b>${esc(sug.pattern)}</b>」至萃取規則（${esc(sug.description)}）
             </div>
             <div class="flex items-center gap-2">
-              <button id="accept-suggested-rule" class="btn-primary text-xs py-1 px-3">一鍵寫入 D3 規則</button>
+              <button id="accept-suggested-rule" class="btn-primary text-xs py-1 px-3">加入規則</button>
               <button id="dismiss-suggested-rule" class="btn-secondary text-xs py-1 px-2.5">略過</button>
             </div>
           </div>`
@@ -264,24 +264,24 @@ export async function renderRulesView() {
 
   root.innerHTML = `
     <div class="clean-card p-5 mb-5">
-      <h1 class="text-xl font-bold text-slate-900">萃取規則與黑名單清冊（交付物 D3）</h1>
-      <p class="text-xs text-slate-500 mt-1">維護關鍵字評分詞彙與防幻覺排除黑名單，新增後即時生效</p>
+      <h1 class="text-xl font-bold text-slate-900">萃取規則管理</h1>
+      <p class="text-xs text-slate-500 mt-1">管理指標辨識關鍵字與排除詞彙</p>
     </div>
 
     <form id="add-rule-form" class="clean-card p-4 mb-5 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
       <div>
         <label class="block text-xs font-semibold text-slate-700 mb-1">適用指標</label>
         <select id="rule-mt" class="field-input text-xs">
-          <option value="ALL">ALL</option>
+          <option value="ALL">全部指標</option>
           ${Object.entries(metricNames).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}
         </select>
       </div>
       <div>
         <label class="block text-xs font-semibold text-slate-700 mb-1">規則類型</label>
         <select id="rule-kind" class="field-input text-xs">
-          <option value="STRONG_KEYWORD">STRONG_KEYWORD</option>
-          <option value="KEYWORD">KEYWORD</option>
-          <option value="BLACKLIST">BLACKLIST</option>
+          <option value="STRONG_KEYWORD">強關鍵字</option>
+          <option value="KEYWORD">關鍵字</option>
+          <option value="BLACKLIST">黑名單排除</option>
         </select>
       </div>
       <div>

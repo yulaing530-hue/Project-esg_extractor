@@ -5,8 +5,8 @@ export function renderDownloadView() {
   root.innerHTML = `
     <div class="clean-card p-6 max-w-2xl space-y-5">
       <div>
-        <h1 class="text-xl font-bold text-slate-900">下載數據與報告（ESG-04）</h1>
-        <p class="text-xs text-slate-500 mt-1">匯出標準化 CSV（UTF-8 BOM，Excel 直開不亂碼）或結構化 JSON。</p>
+        <h1 class="text-xl font-bold text-slate-900">匯出報表</h1>
+        <p class="text-xs text-slate-500 mt-1">匯出 CSV（可用 Excel 開啟）或 JSON 報表</p>
       </div>
       <div class="flex gap-4 text-sm">
         <label class="inline-flex items-center gap-2 cursor-pointer">

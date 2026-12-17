@@ -36,7 +36,7 @@ async function openCitationModal(cit) {
 
   const imgBox = document.getElementById("qadlg-img-box");
   if (!cit.has_pdf || !cit.page_num) {
-    imgBox.textContent = "此筆為示範或彙整指標，無實體 PDF 頁面圖；上方原文佐證已綁定資料庫紀錄。";
+    imgBox.textContent = "此筆為公開彙整數據，未附 PDF 原檔，上方已顯示來源摘要";
     return;
   }
 
@@ -74,10 +74,9 @@ export async function renderQAView() {
   root.innerHTML = `
     <div class="clean-card p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-xl font-bold text-slate-900">實證優先 AI 永續問答助理（Evidence-First Q&A）</h1>
-        <p class="text-xs text-slate-500 mt-1">所有回答皆嚴格綁定資料庫指標與報告書原文頁碼，點擊青色引用標籤可直接檢視 PDF 螢光亮框原圖</p>
+        <h1 class="text-xl font-bold text-slate-900">ESG 永續問答</h1>
+        <p class="text-xs text-slate-500 mt-1">依已收錄報告內容回答，點擊引用標籤可檢視原文</p>
       </div>
-      <span class="badge badge-ok">防幻覺引用鎖定</span>
     </div>
 
     <form id="qa-form" class="clean-card p-5 mb-5 space-y-3">
@@ -92,7 +91,7 @@ export async function renderQAView() {
           <input id="qa-question" class="field-input text-sm" placeholder="輸入 ESG 指標、碳費、減碳目標或報告書內容提問..." required />
         </div>
         <div class="sm:col-span-2">
-          <button id="qa-submit-btn" type="submit" class="btn-primary w-full">實證回答</button>
+          <button id="qa-submit-btn" type="submit" class="btn-primary w-full">送出提問</button>
         </div>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -105,7 +104,7 @@ export async function renderQAView() {
     <div id="qa-history-box" class="space-y-4">
       ${
         !STATE.qaHistory.length
-          ? `<div class="clean-card p-8 text-center text-sm text-slate-500">請輸入問題或點擊上方範例提問，系統將附上可點擊溯源之 [企業 年度 頁碼] 實證標籤。</div>`
+          ? `<div class="clean-card p-8 text-center text-sm text-slate-500">輸入問題或點選上方範例提問，回答將附上可點擊檢視的原文出處</div>`
           : STATE.qaHistory
               .map(
                 (entry, hIdx) => `

@@ -17,16 +17,16 @@ function getNavItems(role) {
   if (role === "engineer") {
     return [
       { id: "engineer", label: "待補正標註任務" },
-      { id: "rules", label: "萃取規則清冊 (D3)" },
+      { id: "rules", label: "萃取規則管理" },
     ];
   }
   if (role === "supervisor") {
     return [
-      { id: "supervisor", label: "G2 審查與隨機抽驗" },
+      { id: "supervisor", label: "品質審查與抽驗" },
       { id: "sandbox", label: "碳費沙盤與漂綠稽核" },
       { id: "bills", label: "單據碳盤查與稽核" },
       { id: "qa", label: "AI 實證問答" },
-      { id: "logs", label: "去識別化稽核日誌" },
+      { id: "logs", label: "操作紀錄" },
     ];
   }
   if (role === "guest") {
@@ -43,7 +43,7 @@ function getNavItems(role) {
     { id: "sandbox", label: "碳費沙盤與漂綠稽核" },
     { id: "bills", label: "單據碳盤查與稽核" },
     { id: "qa", label: "AI 實證問答" },
-    { id: "upload", label: "上傳與自動萃取" },
+    { id: "upload", label: "上傳報告書" },
     { id: "query", label: "指標明細查詢" },
     { id: "download", label: "報表匯出下載" },
   ];
@@ -60,9 +60,8 @@ function resolveViewFromHash(navItems) {
 function updateQuotaDisplay() {
   const el = document.getElementById("sidebar-quota-text");
   if (!el) return;
-  const q = STATE.meta?.quota || { calls_used: 0, quota_limit: 200, fallback_simulation_mode: false };
-  const simNote = q.fallback_simulation_mode ? " (降級模擬)" : "";
-  el.textContent = `額度：${q.calls_used} / ${q.quota_limit} 次${simNote}`;
+  const q = STATE.meta?.quota || { calls_used: 0, quota_limit: 200 };
+  el.textContent = `今日已用 ${q.calls_used} / ${q.quota_limit} 次`;
 }
 
 function setMobileDrawer(open) {
@@ -106,7 +105,7 @@ function mountShell() {
             </div>
             <div class="flex items-center gap-2 text-xs text-teal-700 mono mt-1">
               <span class="w-2 h-2 rounded-full bg-teal-700 inline-block"></span>
-              <span>操作代碼 ${esc(u.operator_code)}</span>
+              <span>${esc(u.operator_code)}</span>
             </div>
           </div>
 
@@ -126,26 +125,31 @@ function mountShell() {
           <div class="pt-4 border-t border-slate-200 space-y-3">
             ${
               u.role === "guest"
-                ? `<div class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded px-3 py-2">訪客體驗模式（唯讀）：可瀏覽儀表板、沙盤與 AI 實證問答，無法上傳或匯出。</div>`
+                ? `<div class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded px-3 py-2">訪客模式（唯讀瀏覽）</div>`
                 : `
-                  <div class="text-xs font-semibold text-slate-700">模型與金鑰設定</div>
-                  ${
-                    STATE.meta?.has_env_api_key
-                      ? `<div class="text-xs text-teal-700 bg-teal-50 border border-teal-200 rounded px-3 py-2">已由環境變數載入預設 API Key</div>`
-                      : ""
-                  }
-                  <div>
-                    <label class="block text-xs text-slate-500 mb-1">${
-                      STATE.meta?.has_env_api_key ? "備用 Gemini API Key（選填覆寫）" : "Gemini API Key (Session)"
-                    }</label>
-                    <input id="sidebar-apikey" type="password" class="field-input text-xs" value="${esc(STATE.apiKeySession)}" placeholder="${
-                      STATE.meta?.has_env_api_key ? "留空則使用系統預設 Key" : "AIza..."
-                    }" />
-                  </div>
-                  <div>
-                    <label class="block text-xs text-slate-500 mb-1">模型名稱</label>
-                    <input id="sidebar-model" class="field-input text-xs mono" value="${esc(STATE.modelSession)}" />
-                  </div>
+                  <details class="group">
+                    <summary class="text-xs font-semibold text-slate-600 cursor-pointer select-none list-none flex items-center justify-between">
+                      <span>進階設定（金鑰與模型）</span>
+                      <span class="text-slate-400 group-open:rotate-180 transition-transform">▾</span>
+                    </summary>
+                    <div class="mt-3 space-y-2.5">
+                      ${
+                        STATE.meta?.has_env_api_key
+                          ? `<div class="text-xs text-teal-700 bg-teal-50 border border-teal-200 rounded px-3 py-2">已使用系統預設金鑰</div>`
+                          : ""
+                      }
+                      <div>
+                        <label class="block text-xs text-slate-500 mb-1">自訂 Gemini API Key（選填）</label>
+                        <input id="sidebar-apikey" type="password" class="field-input text-xs" value="${esc(STATE.apiKeySession)}" placeholder="${
+                          STATE.meta?.has_env_api_key ? "留空則使用系統預設" : "AIza..."
+                        }" />
+                      </div>
+                      <div>
+                        <label class="block text-xs text-slate-500 mb-1">模型名稱</label>
+                        <input id="sidebar-model" class="field-input text-xs mono" value="${esc(STATE.modelSession)}" />
+                      </div>
+                    </div>
+                  </details>
                 `
             }
             <div id="sidebar-quota-text" class="text-xs text-slate-500 mono"></div>
@@ -155,7 +159,7 @@ function mountShell() {
         <div class="pt-4 border-t border-slate-200 space-y-3">
           <div class="text-xs text-slate-500 flex items-center gap-1.5">
             <span class="inline-block w-2 h-2 rounded-full bg-teal-600"></span>
-            <span>資料庫引擎：${STATE.meta?.db_engine === "mysql" ? "MySQL 連線正常" : "內建 SQLite 就緒"}</span>
+            <span>系統連線正常</span>
           </div>
           <button id="logout-btn" class="btn-secondary w-full">登出系統</button>
         </div>

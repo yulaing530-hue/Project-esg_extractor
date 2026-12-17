@@ -27,7 +27,7 @@ export function renderLogin(onSuccess) {
           ${LOGO_IMG}
           <div>
             <h1 class="text-xl font-bold text-slate-900 tracking-tight">半導體產業 ESG 指標萃取系統</h1>
-            <p class="text-xs text-slate-500 mt-0.5">永續報告書解析、碳費沙盤與單據碳盤查稽核平台</p>
+            <p class="text-xs text-slate-500 mt-0.5">永續指標比較、碳費試算與單據碳盤查</p>
           </div>
         </div>
 
@@ -44,13 +44,9 @@ export function renderLogin(onSuccess) {
           </button>
         </div>
 
-        <p class="text-xs text-slate-500 text-center">
-          系統僅記錄去識別化操作代碼，不保存個人隱私資料。
-        </p>
-
         <div id="test-mode-panel" class="hidden pt-4 border-t border-slate-200 space-y-4">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-teal-800">測試帳號模式（開發與展示專用）</span>
+            <span class="text-xs font-bold text-teal-800">測試帳號模式</span>
             <button id="close-test-mode-btn" type="button" class="btn-secondary text-xs py-1 px-2.5">隱藏測試模式</button>
           </div>
 

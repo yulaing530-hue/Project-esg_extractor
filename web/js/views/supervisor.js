@@ -18,11 +18,11 @@ export async function renderSupervisorView() {
   root.innerHTML = `
     <div class="clean-card p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-xl font-bold text-slate-900">指導教授／管理者審查儀表板（ESG-07）</h1>
-        <p class="text-xs text-slate-500 mt-1">追蹤專案章程 G2 達標門檻（≥ 20 家企業、抽驗 ≥ 30 筆、正確率 ≥ 90%）</p>
+        <h1 class="text-xl font-bold text-slate-900">品質審查與管理</h1>
+        <p class="text-xs text-slate-500 mt-1">追蹤收錄企業、抽驗正確率與帳號權限</p>
       </div>
       <span class="badge ${dash.g2_audit_ok && dash.g2_companies_ok ? "badge-ok" : "badge-warn"}">
-        ${dash.g2_audit_ok && dash.g2_companies_ok ? "G2 目標已達標" : "G2 持續追蹤中"}
+        ${dash.g2_audit_ok && dash.g2_companies_ok ? "品質達標" : "審查進行中"}
       </span>
     </div>
 
@@ -63,8 +63,8 @@ export async function renderSupervisorView() {
               <div class="text-xs text-slate-500 mt-1">來源頁碼：${m.page_num || "—"} ｜ 佐證：${esc(m.evidence || "—")}</div>
             </div>
             <div class="flex items-center gap-2">
-              <button class="btn-secondary text-xs audit-submit-btn" data-id="${m.metric_id}" data-res="PASS">正確 (PASS)</button>
-              <button class="btn-secondary text-xs text-rose-700 audit-submit-btn" data-id="${m.metric_id}" data-res="FAIL">錯誤 (FAIL)</button>
+              <button class="btn-secondary text-xs audit-submit-btn" data-id="${m.metric_id}" data-res="PASS">正確</button>
+              <button class="btn-secondary text-xs text-rose-700 audit-submit-btn" data-id="${m.metric_id}" data-res="FAIL">錯誤</button>
             </div>
           </div>
         `
@@ -216,8 +216,8 @@ export async function renderLogsView() {
   const logs = data.logs || [];
   root.innerHTML = `
     <div class="clean-card p-5 mb-5">
-      <h1 class="text-xl font-bold text-slate-900">去識別化操作稽核日誌</h1>
-      <p class="text-xs text-slate-500 mt-1">僅保存去識別化操作代碼，不記錄個人隱私資訊</p>
+      <h1 class="text-xl font-bold text-slate-900">操作紀錄</h1>
+      <p class="text-xs text-slate-500 mt-1">檢視系統近期操作紀錄</p>
     </div>
     <div class="clean-card overflow-hidden">
       <table class="data-table">

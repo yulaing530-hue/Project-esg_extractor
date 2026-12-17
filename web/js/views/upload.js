@@ -22,7 +22,7 @@ function renderIngestResult() {
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div class="text-sm font-bold text-slate-900">${esc(res.message)}</div>
-          ${res.candidate_pages != null ? `<div class="text-xs text-slate-500 mt-0.5 mono">候選頁 ${res.candidate_pages} 頁 / 送 LLM 分析 ${res.pages_scanned} 頁</div>` : ""}
+          ${res.candidate_pages != null ? `<div class="text-xs text-slate-500 mt-0.5 mono">已分析 ${res.pages_scanned} 頁關鍵內容</div>` : ""}
         </div>
         ${statusBadge(res.status)}
       </div>
@@ -96,20 +96,10 @@ export async function renderUploadView() {
   root.innerHTML = `
     <div class="clean-card p-5 mb-5 flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-xl font-bold text-slate-900">上傳並解析 ESG 報告書（ESG-02 / ESG-06）</h1>
-        <p class="text-xs text-slate-500 mt-1">自動萃取 5 項永續指標並執行原文防幻覺驗證，加密報告可切換公開網頁純文字備援</p>
+        <h1 class="text-xl font-bold text-slate-900">上傳 ESG 報告書</h1>
+        <p class="text-xs text-slate-500 mt-1">上傳 PDF 自動擷取 5 項永續指標並對照原文頁碼</p>
       </div>
-      <span class="badge ${quota.warning_level === "OK" ? "badge-ok" : "badge-warn"}">${esc(quota.message)}</span>
-    </div>
-
-    <div class="clean-card p-4 mb-5 flex flex-wrap items-center justify-between gap-3">
-      <div class="text-xs text-slate-600">
-        <b>章程 A8 額度保護演練</b>：啟用降級模擬模式時，不呼叫雲端 Gemini API，直接轉列人工確認任務。
-      </div>
-      <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
-        <input id="sim-fallback-chk" type="checkbox" class="accent-teal-700 w-4 h-4" ${quota.fallback_simulation_mode ? "checked" : ""} />
-        模擬本地開源模型降級模式
-      </label>
+      <span class="badge ${quota.warning_level === "OK" ? "badge-ok" : "badge-warn"}">今日剩餘 ${quota.remaining_calls} / ${quota.quota_limit} 次</span>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
@@ -127,7 +117,7 @@ export async function renderUploadView() {
           STATE.meta?.has_sample_pdf
             ? `<label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                 <input id="use-sample-chk" type="checkbox" class="accent-teal-700 w-4 h-4" />
-                改用專案內範例報告：${esc(STATE.meta.sample_pdf_name)}
+                改用內建範例報告（台積電 2025）
                </label>`
             : ""
         }
@@ -155,7 +145,7 @@ export async function renderUploadView() {
           </label>
           <label class="inline-flex items-center gap-2 text-xs text-teal-800 font-medium cursor-pointer">
             <input id="up-vision" type="checkbox" class="accent-teal-700" checked />
-            掃描檔／圖片表格啟用 Gemini Vision 多模態解析
+            掃描檔／圖片表格啟用自動辨識
           </label>
         </div>
         <div>
@@ -164,8 +154,8 @@ export async function renderUploadView() {
       </form>
 
       <form id="web-fallback-form" class="lg:col-span-5 clean-card p-5 space-y-3">
-        <h3 class="text-sm font-bold text-slate-900">公開網頁純文字備援</h3>
-        <p class="text-xs text-slate-500">當 PDF 加密或為掃描檔無法解析時，直接貼上企業官網永續頁純文字。</p>
+        <h3 class="text-sm font-bold text-slate-900">貼上公開網頁文字</h3>
+        <p class="text-xs text-slate-500">若 PDF 加密或無法讀取，可直接貼上永續網頁文字</p>
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">企業名稱</label>
@@ -193,7 +183,7 @@ export async function renderUploadView() {
           <label class="block text-xs font-semibold text-slate-700 mb-1">永續網頁純文字內容</label>
           <textarea id="fb-text" rows="5" class="field-input text-xs" placeholder="貼上永續網頁純文字內容..." required></textarea>
         </div>
-        <button id="fb-submit-btn" type="submit" class="btn-secondary w-full">以純文字備援解析</button>
+        <button id="fb-submit-btn" type="submit" class="btn-secondary w-full">從網頁文字擷取</button>
       </form>
     </div>
 
@@ -232,19 +222,6 @@ export async function renderUploadView() {
     e.preventDefault();
     dropzone.classList.remove("dragover");
     if (e.dataTransfer?.files?.length) selectPdfFile(e.dataTransfer.files[0]);
-  };
-
-  document.getElementById("sim-fallback-chk").onchange = async (e) => {
-    try {
-      const res = await api("/api/quota/simulate", { method: "POST", body: { enabled: e.target.checked } });
-      STATE.meta.quota = res;
-      notifyQuotaUpdated();
-      toast(res.message, res.fallback_simulation_mode ? "warn" : "ok");
-      renderUploadView();
-    } catch (err) {
-      e.target.checked = !e.target.checked;
-      toast(err.message, "error");
-    }
   };
 
   const sampleChk = document.getElementById("use-sample-chk");
